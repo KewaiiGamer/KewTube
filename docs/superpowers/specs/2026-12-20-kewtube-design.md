@@ -61,7 +61,6 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Download media with `yt-dlp`, upload it to FilePot under video-specific object keys, and record object metadata in PostgreSQL. Serve playback through a short-lived S3 presigned URL or an application streaming route, with YouTube embed as a fallback when media is unavailable.
 - Keep large media out of the Git repository and PostgreSQL; PostgreSQL stores metadata and object references only.
 
-## Open items for approval
+## Approval status
 
-- Confirm that “backup” means saved channel/video metadata and comments, with playback still supplied by YouTube.
-- Confirm the single-user, no-account model and required YouTube Data API key.
+The operator approved the implementation through successive requirements: Next.js with PostgreSQL, FilePot S3 media storage, admin/member users, Google/Discord/GitHub OAuth2, rich synchronization metadata, and channel-wide synchronization. The final design uses local FilePot-backed playback with YouTube embed fallback and a server-side YouTube Data API key, with optional owner OAuth for owner-visible fields.

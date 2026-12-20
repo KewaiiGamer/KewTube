@@ -570,6 +570,51 @@ async function resolveCustomChannelName(
   return channel;
 }
 
+function socialLinksFromChannelHtml(html: string): SocialLink[] {
+  const links: SocialLink[] = [];
+  const seen = new Set<string>();
+  const patterns = [/href="([^"]+)"/g, /"url"\s*:\s*"(https?:\\?\/[^"]+)"/g];
+  for (const pattern of patterns) {
+    for (const match of html.matchAll(pattern)) {
+      const candidate = match[1]?.replace(/&amp;/g, "&").replace(/\\\//g, "/");
+      if (!candidate) continue;
+      try {
+        const url = new URL(candidate, YOUTUBE_WEB_BASE_URL);
+        if (!["http:", "https:"].includes(url.protocol)) continue;
+        if (["www.youtube.com", "youtube.com", "youtu.be"].includes(url.hostname)) continue;
+        const key = url.toString();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        links.push({ label: url.hostname.replace(/^www\./, ""), url: key });
+      } catch {
+        // Ignore malformed or relative non-link attributes in the page payload.
+      }
+    }
+  }
+  return links;
+}
+
+async function enrichChannelSocialLinks(
+  channel: YouTubeChannelResource,
+  options: YouTubeClientOptions,
+): Promise<YouTubeChannelResource> {
+  if (channel.socialLinks.length > 0) return channel;
+  const fetcher = options.fetch ?? globalThis.fetch;
+  if (!fetcher) return channel;
+  try {
+    const response = await fetcher(`https://www.youtube.com/channel/${encodeURIComponent(channel.id)}/about`, {
+      headers: { Accept: "text/html", "User-Agent": "KewTube/1.0" },
+      cache: "no-store",
+    });
+    if (!response.ok) return channel;
+    const links = socialLinksFromChannelHtml(await response.text());
+    return links.length > 0 ? { ...channel, socialLinks: links } : channel;
+  } catch {
+    // The API metadata remains a valid backup when the public page is unavailable.
+    return channel;
+  }
+}
+
 /** Resolve IDs, handles, legacy usernames, and custom /c/ URLs to a channel. */
 export async function resolveChannel(
   input: ChannelUrl | string,
@@ -586,12 +631,12 @@ export async function resolveChannel(
   if (parsed.customName) {
     try {
       const channel = await resolveCustomChannelName(parsed.customName, options);
-      return {
+      return enrichChannelSocialLinks({
         ...channel,
         handle: source.handle ?? channel.handle,
         username: source.username ?? channel.username,
         customName: parsed.customName,
-      };
+      }, options);
     } catch (customError) {
       // Older custom names can still be resolved through the API username
       // filter. If that fails, retain the more useful original error.
@@ -605,12 +650,12 @@ export async function resolveChannel(
         }, options);
         const channel = normalizeChannelResource(payload.items?.[0], source);
         if (!channel) throw new YouTubeApiError(`YouTube channel not found: ${parsed.customName}`, 404);
-        return {
+        return enrichChannelSocialLinks({
           ...channel,
           handle: source.handle ?? channel.handle,
           username: source.username ?? channel.username,
           customName: parsed.customName,
-        };
+        }, options);
       } catch {
         throw customError;
       }
@@ -625,12 +670,12 @@ export async function resolveChannel(
   }, options);
   const channel = normalizeChannelResource(payload.items?.[0], source);
   if (!channel) throw new YouTubeApiError(`YouTube channel not found: ${parsed.id}`, 404);
-  return {
+  return enrichChannelSocialLinks({
     ...channel,
     handle: source.handle ?? channel.handle,
     username: source.username ?? channel.username,
     customName: source.customName ?? channel.customName,
-  };
+  }, options);
 }
 
 export interface ChannelUploadsOptions extends YouTubeClientOptions {

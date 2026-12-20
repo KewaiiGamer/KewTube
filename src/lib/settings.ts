@@ -1,6 +1,6 @@
 import "server-only";
 
-import { query } from "./db";
+import { query, withTransaction } from "./db";
 import type {
   AppSettingsRow,
   FilePotSettings,
@@ -91,41 +91,49 @@ export function isFilePotConfigured(settings: FilePotSettings): boolean {
 
 /**
  * Read the admin-managed S3 configuration, falling back to environment
- * defaults. Database failures deliberately fall back as well so a media
- * request can still report `not_configured` instead of breaking metadata
- * backup. Saves always require PostgreSQL and propagate their errors.
+ * defaults only when no database is configured. Database failures propagate
+ * so the admin dashboard cannot silently misreport saved settings.
  */
 export async function getFilePotSettings(): Promise<FilePotSettings> {
   const defaults = environmentSettings();
   if (!process.env.DATABASE_URL) return defaults;
-  try {
-    const rows = await query<AppSettingsRow>(
-      "SELECT key, value, created_at, updated_at FROM app_settings WHERE key = $1 LIMIT 1",
-      [FILEPOT_SETTINGS_KEY],
-    );
-    if (!rows[0]) return defaults;
-    return mergeSettings(defaults, storedSettings(rows[0].value));
-  } catch {
-    return defaults;
-  }
+  const rows = await query<AppSettingsRow>(
+    "SELECT key, value, created_at, updated_at FROM app_settings WHERE key = $1 LIMIT 1",
+    [FILEPOT_SETTINGS_KEY],
+  );
+  if (!rows[0]) return defaults;
+  return mergeSettings(defaults, storedSettings(rows[0].value));
 }
 
 /** Persist a complete or partial FilePot configuration without exposing its secret. */
 export async function saveFilePotSettings(
   input: FilePotSettingsInput,
 ): Promise<FilePotSettings> {
-  const current = await getFilePotSettings();
-  const settings = mergeSettings(current, input);
-  validateSettings(settings);
-  await query(
-    `INSERT INTO app_settings (key, value, updated_at)
-     VALUES ($1, $2::jsonb, NOW())
-     ON CONFLICT (key) DO UPDATE SET
-       value = EXCLUDED.value,
-       updated_at = NOW()`,
-    [FILEPOT_SETTINGS_KEY, JSON.stringify(settings)],
-  );
-  return settings;
+  return withTransaction(async (tx) => {
+    // Serialize settings writers and read the row inside the transaction so a
+    // transient read failure cannot replace saved values with environment defaults.
+    await tx("SELECT pg_advisory_xact_lock(hashtext($1))", [FILEPOT_SETTINGS_KEY]);
+    const defaults = environmentSettings();
+    const rows = await tx<AppSettingsRow>(
+      `SELECT key, value, created_at, updated_at
+       FROM app_settings WHERE key = $1 FOR UPDATE`,
+      [FILEPOT_SETTINGS_KEY],
+    );
+    const current = rows[0]
+      ? mergeSettings(defaults, storedSettings(rows[0].value))
+      : defaults;
+    const settings = mergeSettings(current, input);
+    validateSettings(settings);
+    await tx(
+      `INSERT INTO app_settings (key, value, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET
+         value = EXCLUDED.value,
+         updated_at = NOW()`,
+      [FILEPOT_SETTINGS_KEY, JSON.stringify(settings)],
+    );
+    return settings;
+  });
 }
 
 /** Browser-safe status: the secret key itself is never included. */

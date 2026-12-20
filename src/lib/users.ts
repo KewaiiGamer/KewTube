@@ -100,6 +100,37 @@ export async function listUsers(): Promise<User[]> {
   return rows.map(toUser);
 }
 
+export async function updateUserRole(userId: number, role: UserRole): Promise<User> {
+  if (role !== "admin" && role !== "member") throw new Error("Role must be admin or member");
+  return withTransaction(async (tx) => {
+    const rows = await tx<UserRow>(
+      `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 FOR UPDATE`,
+      [userId],
+    );
+    const user = rows[0];
+    if (!user) throw new Error("User not found");
+    if (user.role === "member" && role === "member") return toUser(user);
+
+    if (user.role === "admin" && role === "member") {
+      const admins = await tx<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM users WHERE role = 'admin' AND id <> $1",
+        [userId],
+      );
+      if (Number(admins[0]?.count ?? 0) === 0) {
+        throw new Error("At least one administrator is required");
+      }
+    }
+
+    const updated = await tx<UserRow>(
+      `UPDATE users SET role = $2, updated_at = NOW() WHERE id = $1
+       RETURNING ${USER_COLUMNS}`,
+      [userId, role],
+    );
+    if (!updated[0]) throw new Error("Unable to update user role");
+    return toUser(updated[0]);
+  });
+}
+
 export async function getUserByEmail(email: string): Promise<UserRecord | null> {
   const row = await findUserRowByEmail(email);
   return row ? toUserRecord(row) : null;

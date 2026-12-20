@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { AuthError, requireAdmin } from "@/lib/auth";
-import { createUser, listUsers } from "@/lib/users";
+import { createUser, listUsers, updateUserRole } from "@/lib/users";
 import type { UserRole } from "@/lib/types";
 
 function authError(error: unknown): NextResponse | null {
@@ -34,6 +34,27 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ users }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return authError(error) ?? serverError(error);
+  }
+}
+
+export async function PATCH(request: NextRequest): Promise<NextResponse> {
+  try {
+    await requireAdmin();
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const id = typeof body?.id === "number" ? body.id : Number(body?.id);
+    const role = body?.role;
+    if (!Number.isInteger(id) || (role !== "admin" && role !== "member")) {
+      return NextResponse.json({ error: "A user id and valid role are required" }, { status: 400 });
+    }
+    const user = await updateUserRole(id, role);
+    return NextResponse.json({ user });
+  } catch (error) {
+    const authResponse = authError(error);
+    if (authResponse) return authResponse;
+    if (error instanceof Error && /administrator|User not found|Role must/.test(error.message)) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return serverError(error);
   }
 }
 

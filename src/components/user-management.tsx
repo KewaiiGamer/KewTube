@@ -64,6 +64,29 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
     }
   }
 
+  async function changeRole(user: UserListItem, nextRole: UserRole): Promise<void> {
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: user.id, role: nextRole }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        user?: UserListItem;
+        error?: string;
+      };
+      if (!response.ok || !data.user) throw new Error(data.error || "Unable to update role");
+      setUsers((current) => current.map((item) => item.id === user.id ? { ...item, role: data.user!.role } : item));
+      setNotice({ kind: "success", text: `Role updated for ${user.email || `user #${user.id}`}.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Unable to update role" });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <section>
       <h2>User management</h2>
@@ -126,7 +149,18 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
             {users.map((user) => (
               <tr key={user.id} style={{ borderBottom: "1px solid #eee" }}>
                 <td style={{ padding: "10px 8px" }}>{user.email || "OAuth account without email"}</td>
-                <td style={{ padding: "10px 8px" }}>{user.role}</td>
+                <td style={{ padding: "10px 8px" }}>
+                  <select
+                    aria-label={`Role for ${user.email || `user #${user.id}`}`}
+                    value={user.role}
+                    disabled={submitting}
+                    onChange={(event) => changeRole(user, event.target.value as UserRole)}
+                    style={inputStyle}
+                  >
+                    <option value="member">member</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </td>
                 <td style={{ padding: "10px 8px" }}>{formatDate(user.createdAt)}</td>
               </tr>
             ))}
