@@ -126,6 +126,14 @@ export const SCHEMA_SQL = `
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
+  CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+`;
+
+const INDEX_SQL = `
   CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
   CREATE INDEX IF NOT EXISTS user_identities_user_id_idx ON user_identities(user_id);
@@ -134,6 +142,31 @@ export const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS comments_video_id_idx ON comments(video_id);
   CREATE INDEX IF NOT EXISTS comments_parent_id_idx ON comments(parent_id);
   CREATE INDEX IF NOT EXISTS backup_jobs_status_idx ON backup_jobs(status);
+`;
+
+/** Additive migrations keep existing installations compatible with new fields. */
+const MIGRATION_SQL = `
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS description TEXT;
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS social_links JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS sync_status TEXT NOT NULL DEFAULT 'unsynced';
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS sync_error TEXT;
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ;
+  ALTER TABLE channels ADD COLUMN IF NOT EXISTS backed_up_at TIMESTAMPTZ;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS like_count BIGINT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS dislike_count BIGINT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_status TEXT NOT NULL DEFAULT 'not_configured';
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_object_key TEXT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_content_type TEXT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_size_bytes BIGINT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_error TEXT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_updated_at TIMESTAMPTZ;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS sync_status TEXT NOT NULL DEFAULT 'unsynced';
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS sync_error TEXT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS backed_up_at TIMESTAMPTZ;
+  ALTER TABLE comments ADD COLUMN IF NOT EXISTS reply_count INTEGER;
+  ALTER TABLE backup_jobs ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
+  ALTER TABLE backup_jobs ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ;
 `;
 
 function getPool(): Pool {
@@ -157,6 +190,11 @@ async function initializeDatabase(): Promise<void> {
   // Pool.query uses the simple query protocol for this parameterless DDL batch.
   const db = getPool();
   await db.query(SCHEMA_SQL);
+  await db.query(MIGRATION_SQL);
+  await db.query(INDEX_SQL);
+  await db.query(
+    "INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING",
+  );
 
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;

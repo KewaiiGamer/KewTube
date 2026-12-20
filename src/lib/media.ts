@@ -1,12 +1,14 @@
 import "server-only";
 
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
 
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -177,7 +179,7 @@ export async function downloadVideoMedia(
     const filePath = options.downloader
       ? await options.downloader(videoId, directory)
       : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp");
-    const body = await readFile(filePath);
+    const information = await stat(filePath);
     const contentType = contentTypeForFile(filePath);
     objectKey = `videos/${videoId}/${basename(filePath)}`;
     const client = options.s3Client ?? createFilePotS3Client(settings);
@@ -185,18 +187,19 @@ export async function downloadVideoMedia(
       new PutObjectCommand({
         Bucket: settings.bucket,
         Key: objectKey,
-        Body: body,
+        // Stream large videos instead of buffering the entire file in memory.
+        Body: createReadStream(filePath),
         ContentType: contentType,
-        ContentLength: body.length,
+        ContentLength: information.size,
       }),
     );
-    await recordReadyMedia(videoId, objectKey, contentType, body.length);
+    await recordReadyMedia(videoId, objectKey, contentType, information.size);
     return {
       videoId,
       status: "ready",
       objectKey,
       contentType,
-      sizeBytes: body.length,
+      sizeBytes: information.size,
       error: null,
     };
   } catch (error) {
@@ -235,6 +238,27 @@ export async function getMediaObject(
       Key: row.media_object_key,
       Range: normalizedRange || undefined,
     }),
+  );
+}
+
+/** Delete the stored object when its video backup is removed. */
+export async function deleteMediaObject(videoId: string): Promise<void> {
+  const settings = await getFilePotSettings();
+  if (!isFilePotConfigured(settings)) return;
+  const rows = await query<{ media_object_key: string | null }>(
+    "SELECT media_object_key FROM videos WHERE id = $1 LIMIT 1",
+    [videoId],
+  );
+  const objectKey = rows[0]?.media_object_key;
+  if (!objectKey) return;
+  await createFilePotS3Client(settings).send(
+    new DeleteObjectCommand({ Bucket: settings.bucket, Key: objectKey }),
+  );
+  await query(
+    `UPDATE videos SET media_status = 'not_configured', media_object_key = NULL,
+       media_content_type = NULL, media_size_bytes = NULL, media_error = NULL,
+       media_updated_at = NOW() WHERE id = $1`,
+    [videoId],
   );
 }
 

@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 
-import { ensureDatabase, query } from "./db";
+import { ensureDatabase, query, withTransaction } from "./db";
 import type {
   OAuthProfile,
   User,
@@ -136,84 +136,101 @@ export async function findOrCreateOAuthUser(profile: OAuthProfile): Promise<User
   // Only a verified provider email may link an existing password account.
   const verifiedEmail = profile.emailVerified ? email : null;
   const serializedProfile = JSON.stringify(profile.raw);
-  const identities = await query<UserIdentityRow>(
-    `SELECT ${IDENTITY_COLUMNS}
-     FROM user_identities
-     WHERE provider = $1 AND provider_subject = $2
-     LIMIT 1`,
-    [profile.provider, profile.subject],
-  );
-  const existingIdentity = identities[0];
 
-  if (existingIdentity) {
-    await query(
-      `UPDATE user_identities
-       SET profile = $2, updated_at = NOW()
-       WHERE id = $1`,
-      [existingIdentity.id, serializedProfile],
-    );
+  return withTransaction(async (tx) => {
+    // Serialize first sign-ins for the same provider identity. This prevents
+    // two concurrent callbacks from both trying to insert the same identity.
+    await tx("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `${profile.provider}:${profile.subject}`,
+    ]);
 
-    let user = await findUserRowById(existingIdentity.user_id);
-    if (!user) throw new Error("OAuth identity references a missing user");
-
-    // Backfill an email if a provider initially omitted it and later supplies one.
-    if (verifiedEmail) {
-      await query(
-        `UPDATE users
-         SET email = $2, updated_at = NOW()
-         WHERE id = $1 AND email IS NULL
-           AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2 AND id <> $1)`,
-        [user.id, verifiedEmail],
+    const findByEmail = async (value: string): Promise<UserRow | null> => {
+      const rows = await tx<UserRow>(
+        `SELECT ${USER_COLUMNS} FROM users WHERE email = $1 LIMIT 1`,
+        [value],
       );
-      user = await findUserRowById(user.id);
-    }
-    if (!user) throw new Error("Unable to load OAuth user");
-    return toUser(user);
-  }
+      return rows[0] ?? null;
+    };
+    const findById = async (id: number): Promise<UserRow | null> => {
+      const rows = await tx<UserRow>(
+        `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 LIMIT 1`,
+        [id],
+      );
+      return rows[0] ?? null;
+    };
 
-  const existingUser = verifiedEmail ? await findUserRowByEmail(verifiedEmail) : null;
-  if (existingUser) {
-    const linkedIdentities = await query<UserIdentityRow>(
+    const identities = await tx<UserIdentityRow>(
       `SELECT ${IDENTITY_COLUMNS}
        FROM user_identities
-       WHERE user_id = $1 AND provider = $2
+       WHERE provider = $1 AND provider_subject = $2
        LIMIT 1`,
-      [existingUser.id, profile.provider],
+      [profile.provider, profile.subject],
     );
-    const linkedIdentity = linkedIdentities[0];
-    if (linkedIdentity && linkedIdentity.provider_subject !== profile.subject) {
-      throw new Error(`This email is already linked to a different ${profile.provider} account`);
+    const existingIdentity = identities[0];
+
+    if (existingIdentity) {
+      await tx(
+        `UPDATE user_identities SET profile = $2, updated_at = NOW() WHERE id = $1`,
+        [existingIdentity.id, serializedProfile],
+      );
+      let user = await findById(existingIdentity.user_id);
+      if (!user) throw new Error("OAuth identity references a missing user");
+
+      if (verifiedEmail) {
+        await tx(
+          `UPDATE users SET email = $2, updated_at = NOW()
+           WHERE id = $1 AND email IS NULL
+             AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2 AND id <> $1)`,
+          [user.id, verifiedEmail],
+        );
+        user = await findById(user.id);
+      }
+      if (!user) throw new Error("Unable to load OAuth user");
+      return toUser(user);
     }
 
-    await query(
+    const existingUser = verifiedEmail ? await findByEmail(verifiedEmail) : null;
+    if (existingUser) {
+      const linkedIdentities = await tx<UserIdentityRow>(
+        `SELECT ${IDENTITY_COLUMNS} FROM user_identities
+         WHERE user_id = $1 AND provider = $2 LIMIT 1`,
+        [existingUser.id, profile.provider],
+      );
+      const linkedIdentity = linkedIdentities[0];
+      if (linkedIdentity && linkedIdentity.provider_subject !== profile.subject) {
+        throw new Error(`This email is already linked to a different ${profile.provider} account`);
+      }
+      await tx(
+        `INSERT INTO user_identities (user_id, provider, provider_subject, profile)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, provider) DO UPDATE SET
+           provider_subject = EXCLUDED.provider_subject,
+           profile = EXCLUDED.profile,
+           updated_at = NOW()`,
+        [existingUser.id, profile.provider, profile.subject, serializedProfile],
+      );
+      return toUser(existingUser);
+    }
+
+    const insertedUsers = await tx<UserRow>(
+      `INSERT INTO users (email, password_hash, role)
+       VALUES ($1, NULL, 'member')
+       ON CONFLICT (email) DO NOTHING
+       RETURNING ${USER_COLUMNS}`,
+      [verifiedEmail],
+    );
+    const user = insertedUsers[0] ?? (verifiedEmail ? await findByEmail(verifiedEmail) : null);
+    if (!user) throw new Error("Unable to create OAuth user");
+
+    await tx(
       `INSERT INTO user_identities (user_id, provider, provider_subject, profile)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, provider) DO UPDATE SET
-         provider_subject = EXCLUDED.provider_subject,
+       ON CONFLICT (provider, provider_subject) DO UPDATE SET
+         user_id = EXCLUDED.user_id,
          profile = EXCLUDED.profile,
          updated_at = NOW()`,
-      [existingUser.id, profile.provider, profile.subject, serializedProfile],
+      [user.id, profile.provider, profile.subject, serializedProfile],
     );
-    return toUser(existingUser);
-  }
-
-  const insertedUsers = await query<UserRow>(
-    `INSERT INTO users (email, password_hash, role)
-     VALUES ($1, NULL, 'member')
-     ON CONFLICT (email) DO NOTHING
-     RETURNING ${USER_COLUMNS}`,
-    [verifiedEmail],
-  );
-
-  // A concurrent request may have inserted the same email after the lookup.
-  if (!insertedUsers[0] && verifiedEmail) return findOrCreateOAuthUser(profile);
-  const user = insertedUsers[0];
-  if (!user) throw new Error("Unable to create OAuth user");
-
-  await query(
-    `INSERT INTO user_identities (user_id, provider, provider_subject, profile)
-     VALUES ($1, $2, $3, $4)`,
-    [user.id, profile.provider, profile.subject, serializedProfile],
-  );
-  return toUser(user);
+    return toUser(user);
+  });
 }

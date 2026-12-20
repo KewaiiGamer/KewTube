@@ -24,6 +24,7 @@ import {
 export { findOrCreateOAuthUser, hashPassword, seedInitialAdmin, verifyPassword };
 
 export const SESSION_COOKIE_NAME = "kewtube_session";
+export const OAUTH_STATE_COOKIE_PREFIX = "kewtube_oauth_state";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const OAUTH_PROVIDERS: readonly OAuthProvider[] = ["google", "discord", "github"];
@@ -131,6 +132,39 @@ export async function setSessionCookie(session: Session): Promise<void> {
     path: "/",
     expires: session.expiresAt,
   });
+}
+
+export function createOAuthState(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export async function setOAuthStateCookie(
+  provider: OAuthProvider,
+  state: string,
+): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set({
+    name: `${OAUTH_STATE_COOKIE_PREFIX}:${provider}`,
+    value: state,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 10 * 60,
+  });
+}
+
+export async function validateOAuthState(
+  provider: OAuthProvider,
+  state: string | null | undefined,
+): Promise<void> {
+  const cookieStore = await cookies();
+  const name = `${OAUTH_STATE_COOKIE_PREFIX}:${provider}`;
+  const expected = cookieStore.get(name)?.value;
+  if (!state || !expected || expected !== state) {
+    throw new AuthError("Invalid or expired OAuth state", 401);
+  }
+  cookieStore.delete(name);
 }
 
 export async function clearSessionCookie(): Promise<void> {

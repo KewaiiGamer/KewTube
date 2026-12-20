@@ -20,6 +20,8 @@ export type ChannelUrl = Extract<YouTubeUrlResult, { kind: "channel" }>;
 export interface YouTubeClientOptions {
   /** Primarily useful for tests and for callers with a rotated key. */
   apiKey?: string;
+  /** Optional owner OAuth token; enables owner-only fields such as dislikes. */
+  accessToken?: string;
   fetch?: typeof fetch;
   baseUrl?: string;
 }
@@ -85,7 +87,10 @@ function errorMessage(error: unknown): string {
  */
 export async function collectPaginatedPages<T>(
   fetchPage: (pageToken: string | undefined) => Promise<YouTubePage<T>>,
-  options: { maxPages?: number } = {},
+  options: {
+    maxPages?: number;
+    onPage?: (items: T[]) => void | Promise<void>;
+  } = {},
 ): Promise<T[]> {
   const maxPages = options.maxPages ?? 1000;
   const items: T[] = [];
@@ -97,7 +102,9 @@ export async function collectPaginatedPages<T>(
     if (pages >= maxPages) throw new Error(`YouTube pagination exceeded ${maxPages} pages`);
     const page = await fetchPage(pageToken);
     pages += 1;
-    items.push(...(page.items ?? []));
+    const pageItems = page.items ?? [];
+    items.push(...pageItems);
+    await options.onPage?.(pageItems);
     const next = stringValue(page.nextPageToken);
     if (!next) break;
     if (seenTokens.has(next) || next === pageToken) {
@@ -269,6 +276,8 @@ export function normalizeVideoResource(rawValue: unknown): YouTubeVideoResource 
     durationSeconds: parseISO8601Duration(contentDetails.duration),
     viewCount: numberValue(statistics.viewCount),
     likeCount: numberValue(statistics.likeCount),
+    // YouTube hides public dislike counts. Owner OAuth responses may include
+    // statistics.dislikeCount; otherwise null explicitly represents hidden data.
     dislikeCount:
       numberValue(statistics.dislikeCount) ??
       numberValue(statistics.dislike_count) ??
@@ -404,9 +413,10 @@ export async function youtubeApiRequest<T = unknown>(
   options: YouTubeClientOptions = {},
 ): Promise<T> {
   const apiKey = options.apiKey?.trim() || process.env.YOUTUBE_API_KEY?.trim();
-  if (!apiKey) {
+  const accessToken = options.accessToken?.trim() || process.env.YOUTUBE_OAUTH_ACCESS_TOKEN?.trim();
+  if (!apiKey && !accessToken) {
     throw new YouTubeApiError(
-      "YOUTUBE_API_KEY is required for YouTube Data API requests",
+      "YOUTUBE_API_KEY or YOUTUBE_OAUTH_ACCESS_TOKEN is required for YouTube Data API requests",
       undefined,
       "MISSING_API_KEY",
     );
@@ -415,7 +425,7 @@ export async function youtubeApiRequest<T = unknown>(
   if (!fetcher) throw new YouTubeApiError("Fetch is not available for YouTube API requests");
   const baseUrl = (options.baseUrl ?? YOUTUBE_API_BASE_URL).replace(/\/$/, "");
   const url = new URL(`${baseUrl}/${path.replace(/^\//, "")}`);
-  url.searchParams.set("key", apiKey);
+  if (apiKey) url.searchParams.set("key", apiKey);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
   }
@@ -423,7 +433,10 @@ export async function youtubeApiRequest<T = unknown>(
   let response: Response;
   try {
     response = await fetcher(url, {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
       cache: "no-store",
     });
   } catch (error) {
@@ -699,45 +712,64 @@ async function getCompleteReplies(
     .filter((reply): reply is YouTubeCommentResource => reply !== null);
 }
 
+export interface CommentThreadsOptions extends YouTubeClientOptions {
+  /** Persist each successful page before a later page can fail. */
+  onPage?: (threads: YouTubeCommentThreadResource[]) => void | Promise<void>;
+}
+
 /** Fetch all comment threads and fill in replies beyond the embedded preview. */
 export async function getVideoCommentThreads(
   videoId: string,
-  options: YouTubeClientOptions = {},
+  options: CommentThreadsOptions = {},
 ): Promise<YouTubeCommentThreadResource[]> {
-  const rawThreads = await collectPaginatedPages(async (pageToken) => {
-    const payload = await youtubeApiRequest<{
-      items?: unknown[];
-      nextPageToken?: string | null;
-    }>("commentThreads", {
-      part: "snippet,replies",
-      videoId,
-      order: "relevance",
-      maxResults: 100,
-      pageToken,
-    }, options);
-    return { items: payload.items ?? [], nextPageToken: payload.nextPageToken };
-  });
-
   const threads: YouTubeCommentThreadResource[] = [];
-  for (const rawThread of rawThreads) {
-    const thread = normalizeCommentThread(rawThread, videoId);
-    if (!thread) continue;
-    const embeddedCount = thread.replies.length;
-    if (thread.totalReplyCount > embeddedCount) {
-      try {
-        const completeReplies = await getCompleteReplies(thread, options);
-        thread.replies = deduplicateById(
-          [...completeReplies, ...thread.replies],
-          (reply) => reply.id,
-        );
-      } catch (error) {
-        // Keep the top-level comment and any embedded replies when a reply
-        // request fails; the backup layer can record this as a partial import.
-        thread.error = errorMessage(error);
+
+  const processPage = async (rawThreads: readonly unknown[]) => {
+    const pageThreads: YouTubeCommentThreadResource[] = [];
+    for (const rawThread of rawThreads) {
+      const thread = normalizeCommentThread(rawThread, videoId);
+      if (!thread) continue;
+      const embeddedCount = thread.replies.length;
+      if (thread.totalReplyCount > embeddedCount) {
+        try {
+          const completeReplies = await getCompleteReplies(thread, options);
+          thread.replies = deduplicateById(
+            [...completeReplies, ...thread.replies],
+            (reply) => reply.id,
+          );
+        } catch (error) {
+          // Keep the top-level comment and any embedded replies when a reply
+          // request fails; the backup layer can record this as a partial import.
+          thread.error = errorMessage(error);
+        }
       }
+      pageThreads.push(thread);
     }
-    threads.push(thread);
-  }
+    return pageThreads;
+  };
+
+  await collectPaginatedPages(
+    async (pageToken) => {
+      const payload = await youtubeApiRequest<{
+        items?: unknown[];
+        nextPageToken?: string | null;
+      }>("commentThreads", {
+        part: "snippet,replies",
+        videoId,
+        order: "relevance",
+        maxResults: 100,
+        pageToken,
+      }, options);
+      return { items: payload.items ?? [], nextPageToken: payload.nextPageToken };
+    },
+    {
+      onPage: async (rawThreads) => {
+        const pageThreads = await processPage(rawThreads);
+        threads.push(...pageThreads);
+        await options.onPage?.(pageThreads);
+      },
+    },
+  );
   return threads;
 }
 

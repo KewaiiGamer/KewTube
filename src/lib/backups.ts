@@ -1,7 +1,7 @@
 import "server-only";
 
 import { query, withTransaction, type TransactionQuery } from "./db";
-import { downloadVideoMedia, type DownloadVideoMediaOptions } from "./media";
+import { deleteMediaObject, downloadVideoMedia, type DownloadVideoMediaOptions } from "./media";
 import { parseYouTubeUrlOrThrow, type YouTubeUrlResult } from "./url";
 import {
   chunkArray,
@@ -307,6 +307,7 @@ async function upsertVideoPlaceholder(
 async function upsertChannelResource(
   tx: TransactionQuery,
   channel: YouTubeChannelResource,
+  status: SyncStatus = "synced",
 ): Promise<void> {
   await tx(
     `INSERT INTO channels
@@ -314,7 +315,8 @@ async function upsertChannelResource(
         subscriber_count, video_count, view_count, social_links, sync_status,
         last_synced_at, raw, backed_up_at, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-             'synced', NOW(), $13::jsonb, NOW(), NOW())
+             $14, CASE WHEN $14 = 'synced' THEN NOW() ELSE NULL END,
+             $13::jsonb, CASE WHEN $14 = 'synced' THEN NOW() ELSE NULL END, NOW())
      ON CONFLICT (id) DO UPDATE SET
        handle = COALESCE(EXCLUDED.handle, channels.handle),
        username = COALESCE(EXCLUDED.username, channels.username),
@@ -331,11 +333,19 @@ async function upsertChannelResource(
          THEN channels.social_links
          ELSE EXCLUDED.social_links
        END,
-       sync_status = 'synced',
-       sync_error = NULL,
-       last_synced_at = NOW(),
+       sync_status = CASE
+         WHEN $14 = 'unsynced' AND channels.sync_status <> 'unsynced'
+         THEN channels.sync_status
+         ELSE $14
+       END,
+       sync_error = CASE
+         WHEN $14 = 'unsynced' AND channels.sync_status <> 'unsynced'
+         THEN channels.sync_error
+         ELSE NULL
+       END,
+       last_synced_at = CASE WHEN $14 = 'synced' THEN NOW() ELSE channels.last_synced_at END,
        raw = COALESCE(EXCLUDED.raw, channels.raw),
-       backed_up_at = NOW(),
+       backed_up_at = CASE WHEN $14 = 'synced' THEN NOW() ELSE channels.backed_up_at END,
        updated_at = NOW()`,
     [
       channel.id,
@@ -351,6 +361,7 @@ async function upsertChannelResource(
       channel.viewCount,
       JSON.stringify(channel.socialLinks),
       JSON.stringify(channel.raw ?? {}),
+      status,
     ],
   );
 }
@@ -462,8 +473,11 @@ async function upsertCommentResources(
 }
 
 /** Public transactional persistence helpers are useful to route/service tests. */
-export async function upsertChannelRecord(channel: YouTubeChannelResource): Promise<void> {
-  await withTransaction((tx) => upsertChannelResource(tx, channel));
+export async function upsertChannelRecord(
+  channel: YouTubeChannelResource,
+  status: SyncStatus = "synced",
+): Promise<void> {
+  await withTransaction((tx) => upsertChannelResource(tx, channel, status));
 }
 
 export async function upsertVideoRecord(video: YouTubeVideoResource): Promise<void> {
@@ -562,6 +576,23 @@ function commentsFromThreads(
   return threads.flatMap((thread) => [thread.topLevel, ...thread.replies]);
 }
 
+async function backupCommentPages(
+  videoId: string,
+  options: BackupOptions,
+  errors: BackupIssue[],
+): Promise<void> {
+  await getVideoCommentThreads(videoId, {
+    ...options,
+    onPage: async (threads) => {
+      for (const thread of threads) {
+        if (thread.error) errors.push(makeIssue("comment", thread.id, thread.error));
+      }
+      const comments = commentsFromThreads(threads);
+      if (comments.length > 0) await upsertCommentRecords(comments);
+    },
+  });
+}
+
 async function backupVideoById(
   videoId: string,
   options: BackupOptions,
@@ -586,23 +617,19 @@ async function backupVideoById(
   if (details.channelId) {
     try {
       // Resolve the canonical channel and retain rich metadata when available.
+      // A single-video import must not mark a channel-wide backup as complete.
       const channel = await resolveChannel(
         { kind: "channel", id: details.channelId },
         options,
       );
-      await upsertChannelRecord(channel);
+      await upsertChannelRecord(channel, "unsynced");
     } catch (error) {
       errors.push(makeIssue("channel", details.channelId, error));
     }
   }
 
   try {
-    const threads = await getVideoCommentThreads(videoId, options);
-    for (const thread of threads) {
-      if (thread.error) errors.push(makeIssue("comment", thread.id, thread.error));
-    }
-    const comments = commentsFromThreads(threads);
-    if (comments.length > 0) await upsertCommentRecords(comments);
+    await backupCommentPages(videoId, options, errors);
   } catch (error) {
     errors.push(makeIssue("comment", videoId, error));
   }
@@ -680,7 +707,9 @@ async function backupChannel(
   const errors: BackupIssue[] = [];
 
   try {
-    await upsertChannelRecord(channel);
+    // Metadata is saved while the channel remains syncing until every upload
+    // and comment page has been processed.
+    await upsertChannelRecord(channel, "syncing");
   } catch (error) {
     const message = errorMessage(error);
     await markChannelSyncStatus(channelId, "failed", message, channelSource);
@@ -747,12 +776,7 @@ async function backupChannel(
       }
 
       try {
-        const threads = await getVideoCommentThreads(upload.id, options);
-        for (const thread of threads) {
-          if (thread.error) errors.push(makeIssue("comment", thread.id, thread.error));
-        }
-        const comments = commentsFromThreads(threads);
-        if (comments.length > 0) await upsertCommentRecords(comments);
+        await backupCommentPages(upload.id, options, errors);
       } catch (error) {
         errors.push(makeIssue("comment", upload.id, error));
       }
@@ -809,6 +833,14 @@ export const syncChannelBackup = refreshChannelBackup;
 export const synchronizeChannelBackup = refreshChannelBackup;
 
 export async function deleteVideoBackup(videoId: string): Promise<boolean> {
+  // Remove the S3 object as well as the database row. A storage outage must not
+  // leave a saved backup pointing at an object that can no longer be deleted.
+  try {
+    await deleteMediaObject(videoId);
+  } catch {
+    // Metadata deletion still proceeds; the media status remains available for
+    // operators to retry or clean up through FilePot.
+  }
   const rows = await query<{ id: string }>(
     "DELETE FROM videos WHERE id = $1 RETURNING id",
     [videoId],
