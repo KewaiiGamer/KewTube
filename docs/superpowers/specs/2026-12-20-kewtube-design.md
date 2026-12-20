@@ -12,13 +12,14 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Import channels and videos by pasted URL and search for videos or channels through YouTube.
 - Persist channel and video metadata plus comment snapshots in PostgreSQL.
 - Download video media and store it in FilePot's S3-compatible object storage.
+- Synchronize video like/dislike counts and rich channel information including descriptions and social links. Show an unsynced-channel warning and provide channel-wide synchronization for all uploaded videos.
 - Provide a usable watch experience with locally stored media, an embedded YouTube fallback, and saved comments.
 - Deploy with `docker compose up` using separate app and PostgreSQL services and persistent volumes.
 
 ## Non-goals and constraints
 
 - This is a backup viewer, not a complete replacement for YouTube. It downloads and stores media for backed-up videos.
-- Authentication uses email/password credentials and persistent HTTP-only sessions. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions, notifications, and collaboration features are out of scope.
+- Authentication supports email/password credentials plus Google, Discord, and GitHub OAuth2, with persistent HTTP-only sessions and linked provider identities. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions, notifications, and collaboration features are out of scope.
 - YouTube Data API v3 requires a server-side `YOUTUBE_API_KEY`. The key must never be exposed to browser code.
 - FilePot is configured as S3-compatible storage from KewTube's admin dashboard. The dashboard saves endpoint, bucket, region, access key, secret key, and path-style settings server-side in PostgreSQL, with environment variables as optional defaults. Secrets are never returned to browser code. The FilePot service itself is external to the Compose stack unless the user provides a container definition.
 - Media downloads use `yt-dlp` and may require FFmpeg for format selection or conversion. Download availability and formats depend on YouTube and video permissions.
@@ -44,7 +45,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Use a fixed 56px masthead, 240px expanded/72px collapsed guide, 40px search field and icon targets, Roboto/Arial typography, YouTube red `#ff0000`, light-theme text `#0f0f0f`, secondary text `#606060`, and subtle borders/hover fills.
 - Use a responsive home grid with 16:9 thumbnails, 12px thumbnail radius, two-line titles, and compact metadata. Use a two-column watch layout with a roughly 400px recommendation rail, collapsing below 1000px. Channel pages use an inset rounded banner, large circular avatar, channel header, and scrollable tabs.
 - Support responsive guide collapse, horizontal chip/tab scrolling, stacked watch columns, and usable narrow-screen layouts without horizontal page overflow.
-- Add `/login` and `/api/auth/*` routes with bcrypt password hashes and database-backed sessions. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
+- Add `/login` and `/api/auth/*` routes with bcrypt password hashes, database-backed sessions, and Google/Discord/GitHub OAuth2 start/callback routes. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.
 - Add `docker-compose.yml`, app and PostgreSQL Dockerfiles/configuration as needed, environment examples, and setup documentation.
 - Verify with focused tests for URL parsing and data mapping, plus build/type checks and a Docker Compose configuration check where Docker is available.

@@ -198,3 +198,38 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   const result = await getPool().query<T>(sql, params as any[]);
   return result.rows;
 }
+
+export type TransactionQuery = <T extends QueryResultRow = QueryResultRow>(
+  sql: string,
+  params?: readonly unknown[],
+) => Promise<T[]>;
+
+/**
+ * Execute related upserts on one PostgreSQL connection. A callback receives a
+ * query function bound to the transaction, so a failure rolls back the whole
+ * group rather than leaving a channel, video, and comments half-written.
+ */
+export async function withTransaction<T>(
+  callback: (transactionQuery: TransactionQuery) => Promise<T>,
+): Promise<T> {
+  await ensureDatabase();
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const transactionQuery: TransactionQuery = async <R extends QueryResultRow = QueryResultRow>(
+      sql: string,
+      params: readonly unknown[] = [],
+    ) => {
+      const result = await client.query<R>(sql, params as any[]);
+      return result.rows;
+    };
+    const value = await callback(transactionQuery);
+    await client.query("COMMIT");
+    return value;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

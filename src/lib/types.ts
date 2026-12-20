@@ -252,3 +252,130 @@ export interface AppSettingsRow {
   created_at: Date;
   updated_at: Date;
 }
+
+/** Normalized YouTube API resources. Dates remain strings until persisted. */
+export interface YouTubeVideoResource {
+  kind: "video";
+  id: string;
+  channelId: string | null;
+  channelTitle: string | null;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  viewCount: number | null;
+  likeCount: number | null;
+  /** YouTube no longer exposes dislikes through Data API v3, but older/raw
+   * payloads can still provide one. */
+  dislikeCount: number | null;
+  publishedAt: string | null;
+  raw: unknown;
+}
+
+export interface YouTubeChannelResource {
+  kind: "channel";
+  id: string;
+  handle: string | null;
+  username: string | null;
+  customName: string | null;
+  title: string;
+  description: string | null;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  subscriberCount: number | null;
+  videoCount: number | null;
+  viewCount: number | null;
+  socialLinks: SocialLink[];
+  uploadsPlaylistId: string | null;
+  raw: unknown;
+}
+
+export interface YouTubeCommentResource {
+  kind: "comment";
+  id: string;
+  videoId: string;
+  parentId: string | null;
+  authorName: string | null;
+  authorProfileImageUrl: string | null;
+  authorChannelId: string | null;
+  text: string;
+  likeCount: number | null;
+  replyCount: number | null;
+  publishedAt: string | null;
+  raw: unknown;
+}
+
+export interface YouTubeCommentThreadResource {
+  id: string;
+  videoId: string;
+  topLevel: YouTubeCommentResource;
+  replies: YouTubeCommentResource[];
+  totalReplyCount: number;
+  /** Set when complete replies could not be fetched; embedded replies remain. */
+  error?: string;
+  raw: unknown;
+}
+
+export type YouTubeSearchItem = YouTubeVideoResource | YouTubeChannelResource;
+
+export interface YouTubeSearchResult {
+  items: YouTubeSearchItem[];
+  /** Alias useful to API routes and callers that prefer results terminology. */
+  results: YouTubeSearchItem[];
+  nextPageToken: string | null;
+}
+
+export interface BackupIssue {
+  resource: "channel" | "video" | "comment" | "media";
+  id?: string;
+  message: string;
+}
+
+export interface BackupResult {
+  jobId: number | null;
+  status: BackupJobStatus;
+  channelId: string | null;
+  videoId: string | null;
+  channel: Channel | null;
+  video: Video | null;
+  videos: Video[];
+  errors: BackupIssue[];
+  error: string | null;
+}
+
+export interface FilePotSettings {
+  endpoint: string;
+  bucket: string;
+  region: string;
+  accessKey: string;
+  secretKey: string;
+  pathStyle: boolean;
+}
+
+export interface FilePotSettingsInput {
+  endpoint?: string;
+  bucket?: string;
+  region?: string;
+  accessKey?: string;
+  secretKey?: string;
+  pathStyle?: boolean;
+}
+
+export interface FilePotSettingsStatus {
+  configured: boolean;
+  endpoint: string;
+  bucket: string;
+  region: string;
+  accessKey: string;
+  hasSecretKey: boolean;
+  pathStyle: boolean;
+}
+
+export interface MediaDownloadResult {
+  videoId: string;
+  status: MediaStatus;
+  objectKey: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  error: string | null;
+}
