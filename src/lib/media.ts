@@ -215,8 +215,11 @@ export async function downloadVideoMedia(
   }
 }
 
-/** Fetch the stored object for the later media streaming route. */
-export async function getMediaObject(videoId: string): Promise<GetObjectCommandOutput | null> {
+/** Fetch the stored object, forwarding an optional HTTP Range header to S3. */
+export async function getMediaObject(
+  videoId: string,
+  range?: string | null,
+): Promise<GetObjectCommandOutput | null> {
   const settings = await getFilePotSettings();
   if (!isFilePotConfigured(settings)) return null;
   const rows = await query<{ media_object_key: string | null; media_status: MediaStatus }>(
@@ -225,8 +228,13 @@ export async function getMediaObject(videoId: string): Promise<GetObjectCommandO
   );
   const row = rows[0];
   if (!row || row.media_status !== "ready" || !row.media_object_key) return null;
+  const normalizedRange = range?.trim();
   return createFilePotS3Client(settings).send(
-    new GetObjectCommand({ Bucket: settings.bucket, Key: row.media_object_key }),
+    new GetObjectCommand({
+      Bucket: settings.bucket,
+      Key: row.media_object_key,
+      Range: normalizedRange || undefined,
+    }),
   );
 }
 
