@@ -1,10 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { saveVideoAction } from "./actions";
-import { initialActionState } from "./action-types";
 import { CheckIcon, SaveIcon, ShareIcon } from "./icons";
 import type { SyncStatus } from "@/lib/types";
 
@@ -14,23 +12,37 @@ export function SaveButton({ videoId, returnTo, label = "Save" }: {
   label?: string;
 }) {
   const router = useRouter();
-  const [state, formAction, isPending] = useActionState(saveVideoAction, initialActionState);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => {
-    if (state.status === "success") router.refresh();
-  }, [router, state.status]);
+  async function save(): Promise<void> {
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/videos/${encodeURIComponent(videoId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ downloadMedia: true }),
+      });
+      const data = await response.json().catch(() => ({})) as { status?: string; error?: string; errors?: unknown[] };
+      if (!response.ok) throw new Error(data.error || "The video could not be saved.");
+      const warning = data.status === "partial" || Boolean(data.errors?.length);
+      setMessage({ kind: warning ? "error" : "success", text: warning ? "Saved with some warnings" : "Saved to your library" });
+      router.refresh();
+    } catch (error) {
+      setMessage({ kind: "error", text: error instanceof Error ? error.message : "The video could not be saved." });
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div className="action-control">
-      <form action={formAction}>
-        <input type="hidden" name="videoId" value={videoId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <button className="button button--secondary button--small" type="submit" disabled={isPending || state.status === "success"}>
-          {state.status === "success" ? <CheckIcon /> : <SaveIcon />}
-          {isPending ? "Saving…" : state.status === "success" ? "Saved" : label}
-        </button>
-      </form>
-      {state.message ? <span className={`action-message action-message--${state.status}`} role="status">{state.message}</span> : null}
+      <button className="button button--secondary button--small" type="button" onClick={save} disabled={pending || message?.kind === "success"}>
+        {message?.kind === "success" ? <CheckIcon /> : <SaveIcon />}
+        {pending ? "Saving…" : message?.kind === "success" ? "Saved" : label}
+      </button>
+      {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}
     </div>
   );
 }

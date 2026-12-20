@@ -35,17 +35,13 @@ vi.mock("../src/lib/backups", () => ({
 }));
 vi.mock("../src/components/server-content", () => ({ listSavedVideos: vi.fn(async () => []) }));
 
-import { AuthError, requireSessionUser, requireUser } from "../src/lib/auth";
-import { importChannelBackup, importVideoBackup, refreshChannelBackup } from "../src/lib/backups";
+import { AuthError, requireSessionUser } from "../src/lib/auth";
 import { listSavedVideos } from "../src/components/server-content";
-import { importUrlAction, saveVideoAction, syncChannelAction } from "../src/components/actions";
-import { initialActionState } from "../src/components/action-types";
 import { requirePageAdmin, requirePageUser } from "../src/lib/page-auth";
 import { proxy } from "../src/proxy";
 import HomePage from "../src/app/page";
 
 const requireSessionUserMock = vi.mocked(requireSessionUser);
-const requireUserMock = vi.mocked(requireUser);
 
 const member = {
   id: 2,
@@ -63,12 +59,6 @@ async function redirectTarget(promise: Promise<unknown>): Promise<string> {
     throw error;
   }
   throw new Error("Expected a redirect");
-}
-
-function formData(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) data.set(key, value);
-  return data;
 }
 
 beforeEach(() => {
@@ -148,39 +138,4 @@ describe("page session checks", () => {
   });
 });
 
-describe("server action session checks", () => {
-  it("refuses imports, saves, and syncs without a valid session", async () => {
-    requireUserMock.mockRejectedValue(new AuthError("Authentication required", 401));
-    const expired = { status: "error", message: "Your session has expired. Sign in again to continue." };
 
-    await expect(importUrlAction(initialActionState, formData({ url: "https://youtu.be/dQw4w9WgXcQ" })))
-      .resolves.toEqual(expired);
-    await expect(saveVideoAction(initialActionState, formData({ videoId: "dQw4w9WgXcQ" })))
-      .resolves.toEqual(expired);
-    await expect(syncChannelAction(initialActionState, formData({ channelId: "UC123" })))
-      .resolves.toEqual(expired);
-
-    expect(importVideoBackup).not.toHaveBeenCalled();
-    expect(importChannelBackup).not.toHaveBeenCalled();
-    expect(refreshChannelBackup).not.toHaveBeenCalled();
-  });
-
-  it("runs the action for a valid session", async () => {
-    requireUserMock.mockResolvedValue(member);
-    vi.mocked(refreshChannelBackup).mockResolvedValue({
-      jobId: 1,
-      status: "completed",
-      channelId: "UC123",
-      videoId: null,
-      channel: null,
-      video: null,
-      videos: [],
-      errors: [],
-      error: null,
-    });
-
-    await expect(syncChannelAction(initialActionState, formData({ channelId: "UC123" })))
-      .resolves.toEqual({ status: "success", message: "All channel videos synced" });
-    expect(refreshChannelBackup).toHaveBeenCalledWith("UC123", { downloadMedia: false });
-  });
-});
