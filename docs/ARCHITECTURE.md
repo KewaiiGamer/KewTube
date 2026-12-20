@@ -9,14 +9,14 @@ flowchart TB
   B["Browser: pages and client components"] -->|"HTML, server actions, fetch /api/*"| entry
   subgraph entry["Entry points"]
     direction LR
-    MW["src/proxy.ts session-cookie gate"] ~~~ P["src/app/**/page.tsx"] ~~~ R["src/app/api/**/route.ts"] ~~~ A["src/components/actions.ts"]
+    MW["src/proxy.ts session/bearer gate"] ~~~ P["src/app/**/page.tsx"] ~~~ R["src/app/api/**/route.ts"] ~~~ A["src/components/actions.ts"]
   end
   subgraph read["Read models"]
     SC["src/components/server-content.ts, view-models.ts"]
   end
   subgraph services["Services in src/lib/"]
     direction LR
-    AU["auth.ts, page-auth.ts, users.ts, oauth-routes.ts, oauth-settings.ts"] ~~~ BK["backups.ts"] ~~~ YT["youtube.ts, url.ts"] ~~~ ME["media.ts, yt-dlp-progress.ts"] ~~~ ST["settings.ts"]
+    AU["auth.ts, page-auth.ts, users.ts, api-keys.ts, oauth-routes.ts, oauth-settings.ts"] ~~~ BK["backups.ts"] ~~~ YT["youtube.ts, url.ts"] ~~~ ME["media.ts, yt-dlp-progress.ts"] ~~~ ST["settings.ts"]
   end
   DB["src/lib/db.ts pool, schema, transactions"]
   entry --> read --> DB
@@ -33,15 +33,17 @@ flowchart TB
 | Component | Where | Responsibility |
 | --- | --- | --- |
 | Pages | `src/app/**/page.tsx`, `src/app/layout.tsx` | Server-rendered pages ([table below](#pages)). The root layout loads the current user and wraps every page in the app shell. Every page is `force-dynamic` |
-| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, admin, account), the guide (Home, Library, Downloads, Search, and Admin for admins), and the mobile navigation |
+| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, admin, account), the guide (Home, Library, Downloads, Search, API keys, and Admin for admins), and the mobile navigation |
 | Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one validates the session first and revalidates `/` and `/library` afterwards |
 | Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels, saved comments, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
 | Client components | `src/components/*.tsx` with `"use client"` | Login, registration, admin forms, the video player, media progress, and the downloads list. They call only KewTube's own `/api/*` routes or server actions |
-| Proxy | `src/proxy.ts` | The Next.js proxy (formerly middleware), on the Node runtime. Lets public paths through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
+| API key manager | `src/components/api-key-manager.tsx` | Member API-key creation, one-time token display, listing, copying, and revocation |
+| Proxy | `src/proxy.ts` | The Next.js proxy (formerly middleware), on the Node runtime. Lets public paths and bearer-token API requests through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
 | Startup | `src/instrumentation.ts` | On the Node runtime, with `DATABASE_URL` set, runs `ensureDatabase()` once. A failure is logged (`KewTube database initialization failed`) and does not stop the server |
-| API helpers | `src/lib/api.ts` | `withMemberAccess` (session check plus error mapping), `withApiErrors`, JSON body readers, and `backupResultResponse`. Errors map to statuses: `AuthError` to `401`/`403`, validation and URL errors to `400`, YouTube `400`/`404` passed through, anything else to `500`, always as `{ "error": "…" }` |
+| API helpers | `src/lib/api.ts` | `withMemberAccess` (session or API-key authentication), `withSessionAccess` (session-only management), `withApiErrors`, JSON body readers, and `backupResultResponse`. Errors map to statuses: `AuthError` to `401`/`403`, validation and URL errors to `400`, YouTube `400`/`404` passed through, anything else to `500`, always as `{ "error": "…" }` |
 | Database | `src/lib/db.ts` | One `pg` pool (10 connections). An idempotent schema, additive `ADD COLUMN IF NOT EXISTS` migrations, and indexes. Upserts the initial admin. Exposes `query` and `withTransaction` |
-| Sessions and sign-in | `src/lib/auth.ts` | Session creation and lookup, cookie flags, `requireUser`, `requireAdmin`, password sign-in, OAuth authorization URLs, code exchange, and profile normalization |
+| Sessions and sign-in | `src/lib/auth.ts` | Session creation and lookup, cookie flags, `requireUser`, `requireSessionUser`, `requireAdmin`, password sign-in, OAuth authorization URLs, code exchange, and profile normalization |
+| API keys | `src/lib/api-keys.ts` | Per-user hashed bearer tokens, creation, listing, revocation, authentication, and last-used tracking |
 | Page session checks | `src/lib/page-auth.ts` | `requirePageUser` and `requirePageAdmin`: validate the session before a page reads data, redirecting to `/login?next=…` or `/?error=admin_required` |
 | Password policy | `src/lib/password-policy.ts` | The minimum password length and the check that refuses a weak `ADMIN_PASSWORD` |
 | Users | `src/lib/users.ts` | bcrypt hashing (cost 12), user creation, role changes (the last admin cannot be demoted), initial admin seed, and OAuth identity linking |
@@ -63,7 +65,7 @@ flowchart TB
 | OAuth token and profile requests | `src/lib/auth.ts` |
 | S3 (FilePot) | `src/lib/media.ts` |
 | Spawning processes | `src/lib/media.ts` (`yt-dlp`) |
-| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `media.ts`, `youtube.ts`, `backups.ts`, `page-auth.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
+| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `api-keys.ts`, `media.ts`, `youtube.ts`, `backups.ts`, `page-auth.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
 | Business rules | Services, not routes. A route parses the request, calls a service, and shapes the response |
 
 These rules are checked in review. No lint rule enforces them yet.
@@ -78,6 +80,7 @@ These rules are checked in review. No lint rule enforces them yet.
 | `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
 | `/downloads` | member | Up to 200 videos with their media status and progress bars. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s |
+| `/api-keys` | member (session cookie) | Create, copy once, list, and revoke API keys for programmatic access |
 | `/login` | public | Email and password form, plus a button for each configured OAuth provider |
 | `/register` | public | Member registration (email and a password of at least 8 characters) |
 | `/admin` | admin | FilePot settings and connection test, OAuth providers, and user management |
@@ -85,6 +88,10 @@ These rules are checked in review. No lint rule enforces them yet.
 ## API routes
 
 Every route answers JSON. Errors are `{ "error": "…" }`.
+
+`POST /api/videos` and `POST /api/channels` finish the backup before returning a result with `jobId`.
+`GET /api/jobs/<id>` retrieves the finished job's status and error. Media progress is polled through
+`GET /api/videos/<id>/media` and `GET /api/downloads`, not the job endpoint.
 
 | Route | Methods | Access | Does |
 | --- | --- | --- | --- |
@@ -102,6 +109,9 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 | `/api/channels` | POST | member | `{ url }` imports a channel, and `{ channelId }` (or `{ id }`) refreshes a saved one. `downloadMedia` defaults to `false` |
 | `/api/media/<id>` | GET | member | Streams the FilePot object, forwarding `Range` (`206` for partial content). Returns `404` when the media is not ready |
 | `/api/downloads` | GET | member | `{ downloads }`: the same list as `/downloads` |
+| `/api/api-keys` | GET, POST | session cookie | GET lists the current user's active keys without token hashes. POST `{ name }` creates a key and returns it with its raw `token` once; `201` on success, `400` for invalid input. Bearer-only requests return `401` |
+| `/api/api-keys/<id>` | DELETE | session cookie | Revokes one of the current user's keys. Returns `200`, `404` when not found or owned by another user, `400` for an invalid ID, and `401` for bearer-only requests |
+| `/api/jobs/<id>` | GET | member | Returns a backup job's status, error, and timestamps for finished-job lookup; media progress is polled through the media/download endpoints; `404` when missing and `400` for an invalid ID |
 | `/api/admin/settings` | GET, PUT, POST | admin | FilePot status (without the secret), save, and connection test. POST runs `HeadBucket` with the submitted values merged over the saved ones, without saving |
 | `/api/admin/oauth` | GET, PUT | admin | Status of the three providers (without the secret), and save one provider: `{ provider, clientId?, clientSecret?, redirectUri? }` |
 | `/api/admin/users` | GET, POST, PATCH | admin | List users. Create one (`{ email, password, role = "member" }`, `409` on a duplicate). Change a role (`{ id, role }`; demoting the last admin returns `400`) |
@@ -109,18 +119,20 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 ## Authentication and sessions
 
 - **Optimistic gate.** The proxy treats `/login`, `/register`, `/api/health`, and `/api/auth/*` as
-  public. Every other path needs a `kewtube_session` cookie. The proxy checks only that the cookie is
-  present, so a signed-out visitor is redirected before any page work starts. It is not the
-  authorization boundary.
+  public. Every page needs a `kewtube_session` cookie. An `/api/*` request with an
+  `Authorization: Bearer …` header also passes the proxy for route-level validation. The proxy checks
+  only credential presence and is not the authorization boundary.
 - **Session checks.** Code that reads or changes data validates the session against the database
   first:
   - every protected page calls `requirePageUser`, and `/admin` calls `requirePageAdmin`
     (`src/lib/page-auth.ts`);
   - the server actions call `requireUser`;
-  - member API routes use `withMemberAccess`, and admin routes call `requireAdmin`.
+  - member API routes use `withMemberAccess`, session-only management routes use `withSessionAccess`,
+    and admin routes call `requireAdmin`.
 
-  An invalid or expired cookie therefore gets `401` from the API, an error state from a server
-  action, and a redirect to `/login?next=…` from a page. A member who opens `/admin` is sent to
+  API-key management routes require a session cookie instead of accepting a bearer token. An invalid
+  or expired cookie therefore gets `401` from the API, an error state from a server action, and a
+  redirect to `/login?next=…` from a page. A member who opens `/admin` is sent to
   `/?error=admin_required`. Because the root `loading.tsx` streams the page shell first, a page
   redirect after a forged cookie arrives as a `200` response that contains only the shell and a
   client-side redirect. The page itself reads no data.
@@ -130,6 +142,12 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
   or, with no `APP_URL`, in production. Signing in, OAuth callbacks, and signing out all use this
   rule. Signing out deletes the row. Expired rows are not purged automatically
   ([OPERATIONS.md](OPERATIONS.md#accounts)).
+- **API keys.** Members create keys at `/api-keys`. A key is a random `kt_…` token shown once;
+  PostgreSQL stores its SHA-256 hash, owner, name, display prefix, and lifecycle timestamps.
+  `Authorization: Bearer <token>` authenticates as the owning user, including their role. Revoked
+  keys and keys belonging to deleted users cannot authenticate. This version has no separate key
+  scopes or expiry. The `/api-keys` page and `/api/api-keys` management routes require a session
+  cookie; bearer keys are accepted by other member APIs.
 - **Passwords.** Passwords are stored as bcrypt hashes with cost 12. Users who sign in only through
   OAuth have no password hash.
 - **Registration.** `/register` creates a `member` with a password of at least 8 characters
@@ -164,7 +182,7 @@ refresh with `POST /api/videos/<id>`.
    `running`.
 3. **Details.** `videos.list` (snippet, contentDetails, statistics, liveStreamingDetails) is upserted
    in a transaction. Empty values from YouTube never overwrite saved ones (`COALESCE`). For example,
-   a refresh with an API key alone keeps a dislike count that only the owner's OAuth token can read.
+   a refresh with a YouTube API key alone keeps a dislike count that only the owner's OAuth token can read.
    If this step fails, the video and the job become `failed` and the result is returned. The saved
    metadata and comments stay, because the failure updates only the sync columns.
 4. **Channel.** The uploader's channel is resolved and upserted as `unsynced`. A single-video import
@@ -177,6 +195,10 @@ refresh with `POST /api/videos/<id>`.
    issue.
 7. **Finish.** The job ends `completed`, or `partial` when there was any issue. The result carries
    the saved video, its channel, and the list of issues.
+
+The initiating request returns only after the backup finishes. API clients can then use
+`GET /api/jobs/<jobId>` to retrieve the job's status and first error, and poll
+`GET /api/videos/<id>/media` for media progress and `mediaError`.
 
 ## Life of a channel backup
 
@@ -227,7 +249,9 @@ from channel imports do (those are always saved without media).
 
 **Progress readers.** On the watch page of a saved video, `MediaProgress` polls
 `/api/videos/<id>/media` every 2 s until the status is `ready` or `failed`, then refreshes the page
-so the local player appears. `/downloads` polls `/api/downloads` every 3 s.
+so the local player appears. `/downloads` polls `/api/downloads` every 3 s. API-key clients can use
+the same endpoints with the bearer header. `GET /api/jobs/<jobId>` provides finished-job status and
+error lookup; the media endpoints above provide the pollable progress.
 
 A download interrupted by a server restart leaves `pending` or `downloading` behind. Failed or
 interrupted downloads are not retried automatically
@@ -255,6 +279,7 @@ KewTube data.
 | `users` | Email (unique; may be empty for OAuth users without a verified email), bcrypt hash (empty for OAuth-only users), `role` (`admin` or `member`) |
 | `user_identities` | One row per linked provider account: `provider` (`google`, `discord`, `github`), the provider's subject ID, and the raw profile. Unique per provider subject and per user and provider |
 | `sessions` | Token, user, expiry |
+| `api_keys` | Per-user API key name, SHA-256 token hash, display prefix, creation, last-used, and revocation timestamps |
 | `channels` | Channel metadata, counts, social links, `sync_status`, `sync_error`, the raw API JSON, and `backed_up_at` |
 | `videos` | Video metadata, view, like, and dislike counts, the `media_*` columns (status, object key, content type, size, error, progress, progress detail, updated at), `sync_status`, the raw API JSON, and `backed_up_at` |
 | `comments` | Top-level comments and replies (`parent_id`), with the raw API JSON |
@@ -264,8 +289,8 @@ KewTube data.
 
 Sync statuses are `unsynced`, `syncing`, `synced`, and `failed`. Media statuses are `pending`,
 `downloading`, `ready`, `failed`, and `not_configured`, which is also the default for a new row.
-Deleting a video cascades to its comments and jobs. Deleting a user cascades to their sessions and
-identities.
+Deleting a video cascades to its comments and jobs. Deleting a user cascades to their sessions,
+identities, and API keys.
 
 ## Repository map
 
@@ -276,10 +301,12 @@ src/
   app/
     layout.tsx             root layout: current user and app shell
     page.tsx               home (saved feed)
-    library/ search/ channel/[id]/ watch/[id]/ downloads/ login/ register/ admin/
+    library/ search/ channel/[id]/ watch/[id]/ downloads/ api-keys/ login/ register/ admin/
     error.tsx loading.tsx not-found.tsx globals.css
     api/
       health/              liveness
+      api-keys/            list, create, and revoke API keys; [id] revoke
+      jobs/[id]/           backup-job status and error lookup
       auth/                login, register, logout, session, [provider]/start, [provider]/callback
       search/              live YouTube search
       videos/              import; [id] get, refresh, delete; [id]/media progress
@@ -295,12 +322,14 @@ src/
     video-player.tsx       local player with YouTube embed fallback
     media-progress.tsx     media progress bar and polling
     downloads-list.tsx     downloads page list and polling
+    api-key-manager.tsx   API-key creation, listing, copying, and revocation
     admin-settings.tsx oauth-settings.tsx user-management.tsx   admin dashboard panels
     login-form.tsx register-form.tsx import-dialog.tsx interactive.tsx comments.tsx …
   lib/
     db.ts                  pool, schema, migrations, initial admin, query, withTransaction
     api.ts                 route helpers and error mapping
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
+    api-keys.ts            hashed bearer tokens and API-key lifecycle
     page-auth.ts           session checks for pages
     password-policy.ts     minimum password length, initial admin password check
     oauth-routes.ts        OAuth start and callback

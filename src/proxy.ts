@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// The proxy is an optimistic gate: it only checks that a session cookie is
-// present, so a signed-out visitor is redirected before any page work starts.
-// It is not the authorization boundary. Pages call requirePageUser, server
-// actions and API routes call requireUser or requireAdmin, and those validate
-// the session against PostgreSQL. Keep this constant local so the proxy does
-// not pull the PostgreSQL/auth dependency graph into every request.
+// The proxy is an optimistic gate: it checks for a session cookie and allows
+// bearer-token API requests through for route-level validation. Signed-out
+// visitors are redirected before any page work starts. It is not the
+// authorization boundary. Pages call requirePageUser, server actions and API
+// routes call their auth guards, which validate credentials against PostgreSQL.
+// Keep this constant local so the proxy does not pull the PostgreSQL/auth
+// dependency graph into every request.
 const SESSION_COOKIE_NAME = "kewtube_session";
 
 function isPublicPath(pathname: string): boolean {
@@ -17,13 +18,23 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function hasBearerToken(request: NextRequest): boolean {
+  const authorization = request.headers.get("authorization");
+  return authorization !== null && /^Bearer\s+\S+/i.test(authorization);
+}
+
 export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname) || request.cookies.has(SESSION_COOKIE_NAME)) {
+  const isApiRequest = pathname.startsWith("/api/");
+  if (
+    isPublicPath(pathname) ||
+    request.cookies.has(SESSION_COOKIE_NAME) ||
+    (isApiRequest && hasBearerToken(request))
+  ) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/api/")) {
+  if (isApiRequest) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 

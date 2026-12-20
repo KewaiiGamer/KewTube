@@ -12,6 +12,8 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Import channels and videos by pasted URL and search for videos or channels through YouTube.
 - Persist channel and video metadata plus comment snapshots in PostgreSQL.
 - Download video media and store it in FilePot's S3-compatible object storage.
+- Allow members to create and revoke API keys for programmatic syncs, media downloads, media progress,
+  and finished backup-job status/error reporting.
 - Synchronize video like/dislike counts and rich channel information including descriptions and social links. Show an unsynced-channel warning and provide channel-wide synchronization for all uploaded videos.
 - Provide a usable watch experience with locally stored media, an embedded YouTube fallback, and saved comments.
 - Deploy with `docker compose up` using separate app and PostgreSQL services and persistent volumes.
@@ -19,7 +21,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 ## Non-goals and constraints
 
 - This is a backup viewer, not a complete replacement for YouTube. It downloads and stores media for backed-up videos.
-- Authentication supports email/password credentials plus Google, Discord, and GitHub OAuth2, with persistent HTTP-only sessions and linked provider identities. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions, notifications, and collaboration features are out of scope.
+- Authentication supports email/password credentials plus Google, Discord, and GitHub OAuth2, with persistent HTTP-only sessions and linked provider identities. Members can also create and revoke per-user API keys; keys inherit the owning user's role and do not add separate scopes or per-user backup isolation. API-key management requires a session cookie. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions, notifications, and collaboration features are out of scope.
 - YouTube Data API v3 requires a server-side `YOUTUBE_API_KEY`. The key must never be exposed to browser code.
 - FilePot is configured as S3-compatible storage from KewTube's admin dashboard. The dashboard saves endpoint, bucket, region, access key, secret key, and path-style settings server-side in PostgreSQL, with environment variables as optional defaults. Secrets are never returned to browser code. The FilePot service itself is external to the Compose stack unless the user provides a container definition.
 - Media downloads use `yt-dlp` and may require FFmpeg for format selection or conversion. Download availability and formats depend on YouTube and video permissions.
@@ -40,12 +42,16 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Use YouTube Data API v3 at `https://youtube.googleapis.com/youtube/v3` for search, channel details, upload playlist items, video details, and paginated comment threads/replies. Save snapshots with timestamps and handle API errors/quota exhaustion cleanly.
 - Resolve channel URLs with `channels.list` filters (`id`, `forHandle`, or `forUsername`) and resolve custom `/c/` URLs server-side before storing the canonical channel ID. Parse watch, shortened, Shorts, embed, and live video URLs.
 - Batch video metadata lookups in groups of up to 50 IDs. Follow `nextPageToken` for search, uploads, comment threads, and replies. Fetch complete replies through `comments.list` when a thread contains more than the embedded reply preview.
-- Treat search as discovery and the uploads playlist as the authoritative source for bulk channel imports. Public API-key access may omit private, owner-only, members-only, moderated, or disabled-comment data.
+- Treat search as discovery and the uploads playlist as the authoritative source for bulk channel imports. Public YouTube API-key access may omit private, owner-only, members-only, moderated, or disabled-comment data.
 - Build the UI to mirror YouTube's layout, typography, colors, spacing, icons, and interaction patterns. Include home/search results, channel views, saved library views, and watch pages with saved comments.
 - Use a fixed 56px masthead, 240px expanded/72px collapsed guide, 40px search field and icon targets, Roboto/Arial typography, YouTube red `#ff0000`, light-theme text `#0f0f0f`, secondary text `#606060`, and subtle borders/hover fills.
 - Use a responsive home grid with 16:9 thumbnails, 12px thumbnail radius, two-line titles, and compact metadata. Use a two-column watch layout with a roughly 400px recommendation rail, collapsing below 1000px. Channel pages use an inset rounded banner, large circular avatar, channel header, and scrollable tabs.
 - Support responsive guide collapse, horizontal chip/tab scrolling, stacked watch columns, and usable narrow-screen layouts without horizontal page overflow.
 - Add `/login`, `/register`, and `/api/auth/*` routes with bcrypt password hashes, database-backed sessions, public member registration, and Google/Discord/GitHub OAuth2 start/callback routes. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
+- Add `/api-keys` for per-user key creation, one-time token display, listing, and revocation. Store only
+  SHA-256 token hashes in PostgreSQL and accept bearer tokens on member APIs. Video and channel import
+  POSTs finish before returning a `jobId`; `/api/jobs/<id>` retrieves finished-job status and error,
+  while the media/download endpoints provide media progress polling.
 - Allow Google, Discord, and GitHub OAuth settings to be configured at `/admin`; saved admin values take priority over environment defaults.
 - Track `yt-dlp` download progress in PostgreSQL, display it on saved video pages, and provide a `/downloads` page listing all media downloads.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.
@@ -65,4 +71,4 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 
 ## Approval status
 
-The operator approved the implementation through successive requirements: Next.js with PostgreSQL, FilePot S3 media storage, admin/member users, Google/Discord/GitHub OAuth2, rich synchronization metadata, and channel-wide synchronization. The final design uses local FilePot-backed playback with YouTube embed fallback and a server-side YouTube Data API key, with optional owner OAuth for owner-visible fields.
+The operator approved the implementation through successive requirements: Next.js with PostgreSQL, FilePot S3 media storage, admin/member users, Google/Discord/GitHub OAuth2, rich synchronization metadata, channel-wide synchronization, and per-user API keys. The final design uses local FilePot-backed playback with YouTube embed fallback and a server-side YouTube Data API key, with optional owner OAuth for owner-visible fields.

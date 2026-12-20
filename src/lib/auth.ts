@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
+import { authenticateApiKey } from "./api-keys";
 import { query } from "./db";
 import type {
   OAuthProfile,
@@ -181,12 +182,7 @@ export async function clearSessionCookie(): Promise<void> {
   });
 }
 
-export async function getCurrentUser(): Promise<User | null> {
-  await ensureInitialAdmin();
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-
+async function getSessionUser(token: string): Promise<User | null> {
   const rows = await query<UserRow>(
     `SELECT u.id, u.email, u.password_hash, u.role, u.created_at, u.updated_at
      FROM sessions s
@@ -205,6 +201,36 @@ export async function getCurrentUser(): Promise<User | null> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+async function getSessionUserFromRequest(): Promise<User | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  return token ? getSessionUser(token) : null;
+}
+
+async function getBearerToken(): Promise<string | null> {
+  const headerStore = await headers();
+  const authorization = headerStore.get("authorization");
+  if (!authorization) return null;
+  const match = /^\s*Bearer\s+(\S+)\s*$/i.exec(authorization);
+  return match?.[1] ?? null;
+}
+
+export async function getCurrentUser(): Promise<User | null> {
+  await ensureInitialAdmin();
+  const sessionUser = await getSessionUserFromRequest();
+  if (sessionUser) return sessionUser;
+
+  const bearerToken = await getBearerToken();
+  return bearerToken ? authenticateApiKey(bearerToken) : null;
+}
+
+export async function requireSessionUser(): Promise<User> {
+  await ensureInitialAdmin();
+  const user = await getSessionUserFromRequest();
+  if (!user) throw new AuthError("Authentication required", 401);
+  return user;
 }
 
 export async function requireUser(): Promise<User> {

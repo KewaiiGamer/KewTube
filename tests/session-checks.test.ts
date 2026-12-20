@@ -26,7 +26,7 @@ vi.mock("../src/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, getCurrentUser: vi.fn(), requireUser: vi.fn() };
+  return { AuthError, requireSessionUser: vi.fn(), requireUser: vi.fn() };
 });
 vi.mock("../src/lib/backups", () => ({
   importVideoBackup: vi.fn(),
@@ -35,7 +35,7 @@ vi.mock("../src/lib/backups", () => ({
 }));
 vi.mock("../src/components/server-content", () => ({ listSavedVideos: vi.fn(async () => []) }));
 
-import { AuthError, getCurrentUser, requireUser } from "../src/lib/auth";
+import { AuthError, requireSessionUser, requireUser } from "../src/lib/auth";
 import { importChannelBackup, importVideoBackup, refreshChannelBackup } from "../src/lib/backups";
 import { listSavedVideos } from "../src/components/server-content";
 import { importUrlAction, saveVideoAction, syncChannelAction } from "../src/components/actions";
@@ -44,7 +44,7 @@ import { requirePageAdmin, requirePageUser } from "../src/lib/page-auth";
 import { proxy } from "../src/proxy";
 import HomePage from "../src/app/page";
 
-const getCurrentUserMock = vi.mocked(getCurrentUser);
+const requireSessionUserMock = vi.mocked(requireSessionUser);
 const requireUserMock = vi.mocked(requireUser);
 
 const member = {
@@ -103,25 +103,25 @@ describe("proxy", () => {
 
 describe("page session checks", () => {
   it("redirects to sign-in when the cookie does not match a valid session", async () => {
-    getCurrentUserMock.mockResolvedValue(null);
+    requireSessionUserMock.mockRejectedValue(new AuthError("Authentication required", 401));
     await expect(redirectTarget(requirePageUser("/watch/abc"))).resolves.toBe("/login?next=%2Fwatch%2Fabc");
   });
 
   it("returns the signed-in user and keeps members out of admin pages", async () => {
-    getCurrentUserMock.mockResolvedValue(member);
+    requireSessionUserMock.mockResolvedValue(member);
     await expect(requirePageUser("/library")).resolves.toEqual(member);
     await expect(redirectTarget(requirePageAdmin("/admin"))).resolves.toBe("/?error=admin_required");
 
-    getCurrentUserMock.mockResolvedValue({ ...member, role: "admin" });
+    requireSessionUserMock.mockResolvedValue({ ...member, role: "admin" });
     await expect(requirePageAdmin("/admin")).resolves.toMatchObject({ role: "admin" });
   });
 
   it("does not read saved videos for a forged or expired session", async () => {
-    getCurrentUserMock.mockResolvedValue(null);
+    requireSessionUserMock.mockRejectedValue(new AuthError("Authentication required", 401));
     await expect(redirectTarget(HomePage())).resolves.toBe("/login?next=%2F");
     expect(listSavedVideos).not.toHaveBeenCalled();
 
-    getCurrentUserMock.mockResolvedValue(member);
+    requireSessionUserMock.mockResolvedValue(member);
     await HomePage();
     expect(listSavedVideos).toHaveBeenCalledTimes(1);
   });

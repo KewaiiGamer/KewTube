@@ -96,6 +96,31 @@ export interface SessionRow {
   created_at: Date;
 }
 
+export interface ApiKey {
+  id: number;
+  userId: number;
+  name: string;
+  keyPrefix: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+}
+
+export interface CreatedApiKey extends ApiKey {
+  /** The raw token is returned only when the key is created. */
+  token: string;
+}
+
+export interface ApiKeyRow {
+  id: number;
+  user_id: number;
+  name: string;
+  key_prefix: string;
+  token_hash: string;
+  created_at: Date;
+  last_used_at: Date | null;
+  revoked_at: Date | null;
+}
+
 export interface SocialLink {
   label: string;
   url: string;

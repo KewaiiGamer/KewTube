@@ -15,7 +15,7 @@
 - Use Next.js App Router and PostgreSQL; do not introduce Express or SQLite.
 - Reproduce YouTube's desktop design: 56px masthead, 240px/72px guide, responsive grids, watch and channel layouts, Roboto/Arial, YouTube colors.
 - Keep `YOUTUBE_API_KEY`, FilePot credentials, and password/session secrets server-side.
-- Require email/password or Google/Discord/GitHub OAuth2 authentication with `admin` and `member` roles; only admins can access user management and FilePot settings.
+- Require email/password or Google/Discord/GitHub OAuth2 authentication with `admin` and `member` roles; member APIs also accept per-user API keys, while API-key management requires a session cookie. Only admins can access user management and FilePot settings.
 - Synchronize video like/dislike counts and rich channel metadata; surface unsynced warnings and channel-wide video sync actions.
 - Store media in FilePot S3-compatible object storage, not Git or PostgreSQL.
 - Support URL imports, live YouTube search, saved-only home/recommendations, comments/replies, refresh/delete, partial-import status, and admin S3 configuration.
@@ -39,7 +39,7 @@
 
 - [ ] **Step 1:** Write Vitest cases for all supported URL forms and invalid input; run `npx vitest run` and confirm the parser tests fail before implementation.
 - [ ] **Step 2:** Implement `parseYouTubeUrl` with a discriminated result containing `kind`, `id`, and optional handle/username/custom name.
-- [ ] **Step 3:** Implement lazy PostgreSQL connection and idempotent schema creation for `users`, `sessions`, `channels`, `videos`, `comments`, `backup_jobs`, and `app_settings`; include saved timestamps, media status/object fields, raw JSON, and timestamps.
+- [ ] **Step 3:** Implement lazy PostgreSQL connection and idempotent schema creation for `users`, `sessions`, `api_keys`, `channels`, `videos`, `comments`, `backup_jobs`, and `app_settings`; include saved timestamps, media status/object fields, raw JSON, and timestamps.
 - [ ] **Step 4:** Implement bcrypt password hashing, random database-backed sessions, HTTP-only cookie helpers, initial admin seeding from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, and role checks.
 - [ ] **Step 5:** Run `npx vitest run` and `npx tsc --noEmit`; expected PASS.
 
@@ -61,11 +61,13 @@
 ## Task 3: Application API routes
 
 **Files:**
-- Create: `src/app/api/videos/route.ts`, `src/app/api/videos/[id]/route.ts`, `src/app/api/channels/route.ts`, `src/app/api/search/route.ts`, `src/app/api/media/[id]/route.ts`, `src/app/api/health/route.ts`.
+- Create: `src/app/api/videos/route.ts`, `src/app/api/videos/[id]/route.ts`, `src/app/api/channels/route.ts`, `src/app/api/search/route.ts`, `src/app/api/media/[id]/route.ts`, `src/app/api/health/route.ts`, `src/app/api/jobs/[id]/route.ts`.
 
 **Interfaces:**
 - Consumes: backup service functions and media storage helpers.
-- Produces: JSON import/search/refresh/delete responses, media streaming responses, and health status.
+- Produces: JSON import/search/refresh/delete responses, media streaming and progress responses,
+  finished backup-job status and error lookup, and health status. Video and channel import POSTs finish
+  before returning a `jobId`; media progress is polled through the media/download endpoints.
 
 - [ ] **Step 1:** Implement validated POST routes for video/channel URL imports and GET search with query/type parameters.
 - [ ] **Step 2:** Implement video GET/DELETE and refresh POST routes with proper 400/404/500 responses.
@@ -90,16 +92,17 @@
 ## Task 5: Authentication and admin dashboard
 
 **Files:**
-- Create: `src/app/login/page.tsx`, `src/components/login-form.tsx`, `src/app/admin/page.tsx`, `src/components/admin-settings.tsx`, `src/components/user-management.tsx`, `src/app/api/auth/login/route.ts`, `src/app/api/auth/logout/route.ts`, `src/app/api/auth/session/route.ts`, `src/app/api/admin/settings/route.ts`, `src/app/api/admin/users/route.ts`, `src/lib/settings.ts`, `src/proxy.ts`.
+- Create: `src/app/login/page.tsx`, `src/components/login-form.tsx`, `src/app/admin/page.tsx`, `src/components/admin-settings.tsx`, `src/components/user-management.tsx`, `src/app/api/auth/login/route.ts`, `src/app/api/auth/logout/route.ts`, `src/app/api/auth/session/route.ts`, `src/app/api/admin/settings/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api-keys/page.tsx`, `src/components/api-key-manager.tsx`, `src/app/api/api-keys/route.ts`, `src/app/api/api-keys/[id]/route.ts`, `src/lib/api-keys.ts`, `src/lib/settings.ts`, `src/proxy.ts`.
 
 **Interfaces:**
 - Consumes: `app_settings` and S3 helpers.
-- Produces: `getFilePotSettings`, `saveFilePotSettings`, and admin GET/PUT/test-connection responses.
+- Produces: `getFilePotSettings`, `saveFilePotSettings`, admin GET/PUT/test-connection responses, and API-key management responses.
 
 - [ ] **Step 1:** Implement login/logout/session routes and middleware redirects for unauthenticated browser requests; protect admin APIs with `requireAdmin`.
 - [ ] **Step 2:** Build the login form and admin-only FilePot settings form for endpoint, bucket, region, access key, secret key, and path-style mode, including save/test status.
 - [ ] **Step 3:** Implement connection testing with S3 `HeadBucketCommand` and user management APIs/UI for creating and listing members with roles.
-- [ ] **Step 4:** Run type/build checks; expected PASS.
+- [ ] **Step 4:** Implement per-user API-key creation and revocation, bearer authentication, session-only key management, and finished backup-job status and error lookup with focused tests.
+- [ ] **Step 5:** Run type/build checks; expected PASS.
 
 ## Task 6: Containerization, documentation, and publication
 

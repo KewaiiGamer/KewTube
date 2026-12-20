@@ -43,6 +43,17 @@ export const SCHEMA_SQL = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
+  CREATE TABLE IF NOT EXISTS api_keys (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    key_prefix TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ
+  );
+
   CREATE TABLE IF NOT EXISTS channels (
     id TEXT PRIMARY KEY,
     handle TEXT,
@@ -143,6 +154,7 @@ export const SCHEMA_SQL = `
 const INDEX_SQL = `
   CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
+  CREATE INDEX IF NOT EXISTS api_keys_user_id_idx ON api_keys(user_id);
   CREATE INDEX IF NOT EXISTS user_identities_user_id_idx ON user_identities(user_id);
   CREATE INDEX IF NOT EXISTS videos_channel_id_idx ON videos(channel_id);
   CREATE INDEX IF NOT EXISTS videos_backed_up_at_idx ON videos(backed_up_at);

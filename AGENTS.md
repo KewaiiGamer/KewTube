@@ -14,8 +14,8 @@ and pull requests in American English, and answer the operator in their language
 2. **[`docs/DEFINITION-OF-DONE.md`](docs/DEFINITION-OF-DONE.md) and the code rules in section 2.**
    They apply to every change and every review.
 3. **Backup integrity and secret boundaries.** A failed or partial import never erases records that
-   were saved before it. Secrets never reach browser code, logs, or Git. Media bytes never go into
-   Git or PostgreSQL.
+   were saved before it. Secrets never reach browser code, logs, or Git, except an API key's one-time
+   creation response and owner display. Media bytes never go into Git or PostgreSQL.
 4. **The approved design**: the spec in
    [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-20-kewtube-design.md) and the plan in
    [`docs/superpowers/plans/`](docs/superpowers/plans/2026-12-20-kewtube-implementation.md).
@@ -31,8 +31,8 @@ practices" that these sources do not ask for.
 | --- | --- | --- |
 | `src/app/` | Next.js App Router pages (`**/page.tsx`), the root layout, and API route handlers (`api/**/route.ts`) | A route validates input, calls a service function, and shapes the response. A protected page calls `requirePageUser` or `requirePageAdmin` before it reads data. See the route and page tables in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#api-routes) |
 | `src/components/` | React UI (app shell, cards, player, forms, admin panels), server actions (`actions.ts`), and server read models (`server-content.ts`, `view-models.ts`) | Every server action validates the session first. Client components (`"use client"`) call only KewTube's own `/api/*` routes or server actions, and import only types from `src/lib/` |
-| `src/lib/` | Server services: PostgreSQL (`db.ts`), sessions and users, OAuth, the YouTube client, backups, FilePot settings, and media | Services own synchronization and persistence. Modules that read secrets import `server-only` |
-| `src/proxy.ts` | The Next.js proxy: sends requests without a session cookie to `/login` (or `401` for `/api/*`) | An optimistic check only, never the authorization boundary. Keep it free of database and auth imports |
+| `src/lib/` | Server services: PostgreSQL (`db.ts`), sessions, users, and API keys, OAuth, the YouTube client, backups, FilePot settings, and media | Services own synchronization and persistence. Modules that read secrets import `server-only` |
+| `src/proxy.ts` | The Next.js proxy: sends requests without a session cookie to `/login` and allows bearer-token API requests through for route-level validation (or returns `401` for `/api/*`) | An optimistic check only, never the authorization boundary. Keep it free of database and auth imports |
 | `src/instrumentation.ts` | Creates the schema and seeds the initial admin when the Node server starts | |
 | `tests/` | Vitest unit and route tests (`*.test.ts`) | Every behavior change has a test that fails without it |
 | `docs/` | Reference and team docs, one topic per file. `docs/superpowers/` holds the approved design and plan | Part of every change (section 5) |
@@ -63,10 +63,11 @@ practices" that these sources do not ask for.
   exists. Pages call `requirePageUser` or `requirePageAdmin` (`src/lib/page-auth.ts`), server actions
   and member API routes call `requireUser`, and admin routes call `requireAdmin`, before any data
   access.
-- **Secrets stay on the server.** `YOUTUBE_API_KEY`, `YOUTUBE_OAUTH_ACCESS_TOKEN`, OAuth client
-  secrets, FilePot keys, database credentials, password hashes, and session tokens never appear in a
-  client component, an API response, or a log line. Status endpoints report only whether a secret
-  is set (`hasSecretKey`, `hasClientSecret`).
+- **Secrets stay on the server, except one-time API-key display.** `YOUTUBE_API_KEY`,
+  `YOUTUBE_OAUTH_ACCESS_TOKEN`, OAuth client secrets, FilePot keys, database credentials, password
+  hashes, and session tokens never appear in a client component, an API response, or a log line. An
+  API key's raw token is returned once at creation and displayed to its owner; only its hash is
+  persisted. Status endpoints report only whether a secret is set (`hasSecretKey`, `hasClientSecret`).
 - **No hard-coded identities or secrets.** Configuration comes from environment variables or from
   the admin dashboard ([`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)).
 
@@ -98,6 +99,9 @@ practices" that these sources do not ask for.
   OAuth apps, and FilePot.
 - Accounts: `admin` and `member` roles. Anyone who can reach the app can register as a member at
   `/register` or by signing in with a configured OAuth provider.
+- API keys: Members can create and revoke per-user bearer tokens at `/api-keys`. Raw tokens are
+  shown once; only SHA-256 hashes are stored. API keys authenticate as the owning user and inherit
+  their role. Key management requires a session cookie; bearer keys cannot manage other keys.
 - GitHub token: stored at `/home/t3/.config/kewtube/github_token` with owner-only permissions, or
   provided through an environment variable. Never print, log, or commit it.
 

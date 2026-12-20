@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
-import { getCurrentUser } from "./auth";
+import { AuthError, requireSessionUser } from "./auth";
 import type { User } from "./types";
 
 /** The sign-in URL that returns to `nextPath` afterwards. */
@@ -16,9 +16,14 @@ export function loginRedirectPath(nextPath: string): string {
  * the page; this lookup is the real check.
  */
 export async function requirePageUser(nextPath: string): Promise<User> {
-  const user = await getCurrentUser();
-  if (!user) redirect(loginRedirectPath(nextPath));
-  return user;
+  try {
+    return await requireSessionUser();
+  } catch (error) {
+    if (error instanceof AuthError && error.status === 401) {
+      redirect(loginRedirectPath(nextPath));
+    }
+    throw error;
+  }
 }
 
 /** Admin-only pages: signed-out visitors sign in, members go back home. */

@@ -60,6 +60,33 @@ For each enabled OAuth provider, register the corresponding callback URL with th
 
 OAuth providers can also be configured at `/admin`. Values saved in the admin dashboard take priority over environment variables; leave the dashboard's redirect URI empty to keep following `APP_URL`. Public member registration is available at `/register`, and media download progress is available at `/downloads` and on each saved video's watch page.
 
+### API keys
+
+Signed-in members can open `/api-keys` to create, copy, list, and revoke API keys. The full token is
+shown only when the key is created; KewTube stores its SHA-256 hash. Send the token to bearer-enabled
+member API routes as `Authorization: Bearer <key>`. API keys act as the owning user and use the same
+permissions and saved data as a signed-in session. The `/api-keys` page and `/api/api-keys` management routes
+require the session cookie; a bearer key cannot create, list, or revoke keys.
+
+For example, request a video sync and media download. `POST /api/videos` finishes the backup before
+returning a `jobId`. `GET /api/jobs/<id>` retrieves that finished job's status and error; media
+progress is polled separately through the media/download endpoints:
+
+```sh
+curl -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://youtu.be/VIDEO_ID","downloadMedia":true}' \
+  http://localhost:3000/api/videos
+
+curl -H "Authorization: Bearer YOUR_API_KEY" http://localhost:3000/api/jobs/JOB_ID
+curl -H "Authorization: Bearer YOUR_API_KEY" http://localhost:3000/api/videos/VIDEO_ID/media
+```
+
+Channel syncs use `POST /api/channels` with `url` or `channelId`; set `downloadMedia` to `true` to
+download channel videos. `POST /api/channels` also finishes the backup before returning a `jobId`.
+`GET /api/downloads` lists media progress and errors, while video responses include sync and media
+errors. Backup results include an `errors` array and a `jobId`.
+
 ### FilePot from the admin dashboard
 
 FilePot is configured through `/admin` after signing in as an administrator. Enter the S3 endpoint, bucket, region, access key, secret key, and path-style option, then save and test the connection. Environment variables provide optional defaults, while dashboard values are stored server-side in PostgreSQL. The FilePot service itself is external to this Compose stack.
