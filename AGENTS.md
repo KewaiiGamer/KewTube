@@ -6,8 +6,7 @@ Rules for AI assistants and contributors working in this repository. Write code 
 
 1. Decisions recorded by the operator in the current conversation.
 2. `docs/superpowers/specs/` and `docs/superpowers/plans/`.
-3. `README.md`, `.env.example`, and the adapted references in `docs/kewbench/`.
-4. `docs/kewbench/upstream/` is retained as source material from `KewSolutions/kewbench`; it is not authoritative for KewTube's implementation.
+3. `README.md` and `.env.example`.
 
 When instructions conflict, update the relevant KewTube document rather than silently changing the implementation.
 
@@ -20,7 +19,6 @@ When instructions conflict, update the relevant KewTube document rather than sil
 | `src/lib/` | Authentication, PostgreSQL, YouTube API, backup, settings, and FilePot media services |
 | `tests/` | Vitest unit and route tests |
 | `docs/superpowers/` | KewTube design and implementation plan |
-| `docs/kewbench/` | Adapted documentation and preserved upstream reference copies |
 | `Dockerfile`, `docker-compose.yml` | Container and PostgreSQL deployment |
 
 ## Stack and boundaries
@@ -31,7 +29,7 @@ Follow KISS, YAGNI, and one-file/one-responsibility boundaries. Routes validate 
 
 ## Documentation
 
-When adding or changing a route, environment variable, deployment step, or user-visible behavior, update the relevant documentation in the same change. Keep `README.md` and `.env.example` current. Do not edit preserved upstream copies to pretend they describe KewTube; put adaptations in `docs/kewbench/`.
+When adding or changing a route, environment variable, deployment step, or user-visible behavior, update the relevant documentation in the same change. Keep `README.md` and `.env.example` current.
 
 ## Git and publication
 

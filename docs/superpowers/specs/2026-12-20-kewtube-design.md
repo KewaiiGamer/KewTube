@@ -45,7 +45,9 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Use a fixed 56px masthead, 240px expanded/72px collapsed guide, 40px search field and icon targets, Roboto/Arial typography, YouTube red `#ff0000`, light-theme text `#0f0f0f`, secondary text `#606060`, and subtle borders/hover fills.
 - Use a responsive home grid with 16:9 thumbnails, 12px thumbnail radius, two-line titles, and compact metadata. Use a two-column watch layout with a roughly 400px recommendation rail, collapsing below 1000px. Channel pages use an inset rounded banner, large circular avatar, channel header, and scrollable tabs.
 - Support responsive guide collapse, horizontal chip/tab scrolling, stacked watch columns, and usable narrow-screen layouts without horizontal page overflow.
-- Add `/login` and `/api/auth/*` routes with bcrypt password hashes, database-backed sessions, and Google/Discord/GitHub OAuth2 start/callback routes. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
+- Add `/login`, `/register`, and `/api/auth/*` routes with bcrypt password hashes, database-backed sessions, public member registration, and Google/Discord/GitHub OAuth2 start/callback routes. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
+- Allow Google, Discord, and GitHub OAuth settings to be configured at `/admin`; saved admin values take priority over environment defaults.
+- Track `yt-dlp` download progress in PostgreSQL, display it on saved video pages, and provide a `/downloads` page listing all media downloads.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.
 - Add `docker-compose.yml`, app and PostgreSQL Dockerfiles/configuration as needed, environment examples, and setup documentation.
 - Verify with focused tests for URL parsing and data mapping, plus build/type checks and a Docker Compose configuration check where Docker is available.

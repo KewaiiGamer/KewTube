@@ -51,6 +51,8 @@ For media downloads, install `yt-dlp` (for example, `python3 -m pip install --us
 
 For each enabled OAuth provider, register the corresponding callback URL with the provider. The default callback path is `/api/auth/<provider>/callback`; set `APP_URL` and any provider-specific `*_REDIRECT_URI` values to match the public deployment URL.
 
+OAuth providers can also be configured at `/admin`. Values saved in the admin dashboard take priority over environment variables. Public member registration is available at `/register`, and media download progress is available at `/downloads` and on each saved video's watch page.
+
 ### FilePot from the admin dashboard
 
 FilePot is configured through `/admin` after signing in as an administrator. Enter the S3 endpoint, bucket, region, access key, secret key, and path-style option, then save and test the connection. Environment variables provide optional defaults, while dashboard values are stored server-side in PostgreSQL. The FilePot service itself is external to this Compose stack.
@@ -92,7 +94,7 @@ To rebuild after application changes, run `docker compose up --build -d` again. 
 - YouTube search is live discovery; explicit imports and saves create durable PostgreSQL backups.
 - Channel imports use the uploads playlist, follow pagination, and deduplicate video IDs. Metadata and comments are upserted so refreshes preserve previously successful records.
 - API, quota, comment, and media failures can produce a partial import without erasing existing data.
-- `yt-dlp` downloads media and FFmpeg supports format merging/conversion. Successfully downloaded files are uploaded to FilePot under video-specific object keys; PostgreSQL stores object references and media status, not media bytes.
+- `yt-dlp` downloads media with progress reporting and FFmpeg supports format merging/conversion. Successfully downloaded files are uploaded to FilePot under video-specific object keys; PostgreSQL stores object references, progress, and media status, not media bytes.
 - Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
 
 ## Verification
