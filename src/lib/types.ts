@@ -1,0 +1,254 @@
+export type UserRole = "admin" | "member";
+export type OAuthProvider = "google" | "discord" | "github";
+export type MediaStatus = "pending" | "downloading" | "ready" | "failed" | "not_configured";
+export type SyncStatus = "unsynced" | "syncing" | "synced" | "failed";
+export type BackupJobStatus = "pending" | "running" | "completed" | "failed" | "partial";
+
+/** pg returns BIGINT values as strings; API-facing types use numbers. */
+export type DatabaseBigInt = string | number;
+
+export interface User {
+  id: number;
+  /** Nullable for OAuth-only accounts whose provider did not supply an email. */
+  email: string | null;
+  role: UserRole;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserRecord extends User {
+  passwordHash: string | null;
+}
+
+export interface UserRow {
+  id: number;
+  email: string | null;
+  password_hash: string | null;
+  role: UserRole;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface UserIdentity {
+  id: number;
+  userId: number;
+  provider: OAuthProvider;
+  providerSubject: string;
+  profile: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserIdentityRow {
+  id: number;
+  user_id: number;
+  provider: OAuthProvider;
+  provider_subject: string;
+  profile: unknown;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface OAuthProfile {
+  provider: OAuthProvider;
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
+  avatarUrl: string | null;
+  /** Original provider payload retained for account linking and debugging. */
+  raw: Record<string, unknown>;
+}
+
+export interface OAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+export interface Session {
+  token: string;
+  userId: number;
+  expiresAt: Date;
+  createdAt: Date;
+}
+
+export interface SessionRow {
+  token: string;
+  user_id: number;
+  expires_at: Date;
+  created_at: Date;
+}
+
+export interface SocialLink {
+  label: string;
+  url: string;
+}
+
+export interface Channel {
+  id: string;
+  handle: string | null;
+  username: string | null;
+  customName: string | null;
+  title: string;
+  description: string | null;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  subscriberCount: number | null;
+  videoCount: number | null;
+  viewCount: number | null;
+  socialLinks: SocialLink[];
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  lastSyncedAt: Date | null;
+  backedUpAt: Date | null;
+  raw: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ChannelRow {
+  id: string;
+  handle: string | null;
+  username: string | null;
+  custom_name: string | null;
+  title: string;
+  description: string | null;
+  avatar_url: string | null;
+  banner_url: string | null;
+  subscriber_count: DatabaseBigInt | null;
+  video_count: DatabaseBigInt | null;
+  view_count: DatabaseBigInt | null;
+  social_links: SocialLink[];
+  sync_status: SyncStatus;
+  sync_error: string | null;
+  last_synced_at: Date | null;
+  raw: unknown;
+  backed_up_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface Video {
+  id: string;
+  channelId: string | null;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  viewCount: number | null;
+  likeCount: number | null;
+  dislikeCount: number | null;
+  publishedAt: Date | null;
+  mediaStatus: MediaStatus;
+  mediaObjectKey: string | null;
+  mediaContentType: string | null;
+  mediaSizeBytes: number | null;
+  mediaError: string | null;
+  mediaUpdatedAt: Date | null;
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  lastSyncedAt: Date | null;
+  raw: unknown;
+  backedUpAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface VideoRow {
+  id: string;
+  channel_id: string | null;
+  title: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  view_count: DatabaseBigInt | null;
+  like_count: DatabaseBigInt | null;
+  dislike_count: DatabaseBigInt | null;
+  published_at: Date | null;
+  media_status: MediaStatus;
+  media_object_key: string | null;
+  media_content_type: string | null;
+  media_size_bytes: DatabaseBigInt | null;
+  media_error: string | null;
+  media_updated_at: Date | null;
+  sync_status: SyncStatus;
+  sync_error: string | null;
+  last_synced_at: Date | null;
+  raw: unknown;
+  backed_up_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface Comment {
+  id: string;
+  videoId: string;
+  parentId: string | null;
+  authorName: string | null;
+  authorProfileImageUrl: string | null;
+  authorChannelId: string | null;
+  text: string;
+  likeCount: number | null;
+  replyCount: number | null;
+  publishedAt: Date | null;
+  raw: unknown;
+  backedUpAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CommentRow {
+  id: string;
+  video_id: string;
+  parent_id: string | null;
+  author_name: string | null;
+  author_profile_image_url: string | null;
+  author_channel_id: string | null;
+  text: string;
+  like_count: number | null;
+  reply_count: number | null;
+  published_at: Date | null;
+  raw: unknown;
+  backed_up_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface BackupJob {
+  id: number;
+  channelId: string | null;
+  videoId: string | null;
+  status: BackupJobStatus;
+  error: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+}
+
+export interface BackupJobRow {
+  id: number;
+  channel_id: string | null;
+  video_id: string | null;
+  status: BackupJobStatus;
+  error: string | null;
+  created_at: Date;
+  updated_at: Date;
+  started_at: Date | null;
+  finished_at: Date | null;
+}
+
+export interface AppSettings {
+  key: string;
+  value: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AppSettingsRow {
+  key: string;
+  value: unknown;
+  created_at: Date;
+  updated_at: Date;
+}

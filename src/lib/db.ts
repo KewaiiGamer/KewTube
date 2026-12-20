@@ -1,0 +1,200 @@
+import bcrypt from "bcryptjs";
+import { Pool, type QueryResultRow } from "pg";
+
+let pool: Pool | null = null;
+let databaseInitialization: Promise<void> | null = null;
+
+/**
+ * Idempotent schema for the durable application state. The additional
+ * user_identities table stores provider subject IDs and raw OAuth profiles so
+ * multiple providers can be linked to one user without duplicating accounts.
+ */
+export const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT UNIQUE,
+    password_hash TEXT,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS user_identities (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('google', 'discord', 'github')),
+    provider_subject TEXT NOT NULL,
+    profile JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (provider, provider_subject),
+    UNIQUE (user_id, provider)
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS channels (
+    id TEXT PRIMARY KEY,
+    handle TEXT,
+    username TEXT,
+    custom_name TEXT,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT,
+    avatar_url TEXT,
+    banner_url TEXT,
+    subscriber_count BIGINT,
+    video_count BIGINT,
+    view_count BIGINT,
+    social_links JSONB NOT NULL DEFAULT '[]'::jsonb,
+    sync_status TEXT NOT NULL DEFAULT 'unsynced'
+      CHECK (sync_status IN ('unsynced', 'syncing', 'synced', 'failed')),
+    sync_error TEXT,
+    last_synced_at TIMESTAMPTZ,
+    raw JSONB,
+    backed_up_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS videos (
+    id TEXT PRIMARY KEY,
+    channel_id TEXT REFERENCES channels(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT,
+    thumbnail_url TEXT,
+    duration_seconds INTEGER,
+    view_count BIGINT,
+    like_count BIGINT,
+    dislike_count BIGINT,
+    published_at TIMESTAMPTZ,
+    media_status TEXT NOT NULL DEFAULT 'not_configured'
+      CHECK (media_status IN ('pending', 'downloading', 'ready', 'failed', 'not_configured')),
+    media_object_key TEXT,
+    media_content_type TEXT,
+    media_size_bytes BIGINT,
+    media_error TEXT,
+    media_updated_at TIMESTAMPTZ,
+    sync_status TEXT NOT NULL DEFAULT 'unsynced'
+      CHECK (sync_status IN ('unsynced', 'syncing', 'synced', 'failed')),
+    sync_error TEXT,
+    last_synced_at TIMESTAMPTZ,
+    raw JSONB,
+    backed_up_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS comments (
+    id TEXT PRIMARY KEY,
+    video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    parent_id TEXT REFERENCES comments(id) ON DELETE CASCADE,
+    author_name TEXT,
+    author_profile_image_url TEXT,
+    author_channel_id TEXT,
+    text TEXT NOT NULL DEFAULT '',
+    like_count INTEGER,
+    reply_count INTEGER,
+    published_at TIMESTAMPTZ,
+    raw JSONB,
+    backed_up_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE IF NOT EXISTS backup_jobs (
+    id SERIAL PRIMARY KEY,
+    channel_id TEXT REFERENCES channels(id) ON DELETE CASCADE,
+    video_id TEXT REFERENCES videos(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (status IN ('pending', 'running', 'completed', 'failed', 'partial')),
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ
+  );
+
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
+  CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
+  CREATE INDEX IF NOT EXISTS user_identities_user_id_idx ON user_identities(user_id);
+  CREATE INDEX IF NOT EXISTS videos_channel_id_idx ON videos(channel_id);
+  CREATE INDEX IF NOT EXISTS videos_backed_up_at_idx ON videos(backed_up_at);
+  CREATE INDEX IF NOT EXISTS comments_video_id_idx ON comments(video_id);
+  CREATE INDEX IF NOT EXISTS comments_parent_id_idx ON comments(parent_id);
+  CREATE INDEX IF NOT EXISTS backup_jobs_status_idx ON backup_jobs(status);
+`;
+
+function getPool(): Pool {
+  if (pool) return pool;
+
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is required to connect to PostgreSQL");
+  }
+
+  pool = new Pool({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  });
+  return pool;
+}
+
+async function initializeDatabase(): Promise<void> {
+  // Pool.query uses the simple query protocol for this parameterless DDL batch.
+  const db = getPool();
+  await db.query(SCHEMA_SQL);
+
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("ADMIN_EMAIL must be a valid email address");
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  await db.query(
+    `INSERT INTO users (email, password_hash, role)
+     VALUES ($1, $2, 'admin')
+     ON CONFLICT (email) DO UPDATE SET
+       role = 'admin',
+       password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash)`,
+    [email, passwordHash],
+  );
+}
+
+/** Initialize the schema once per process, sharing concurrent callers. */
+export function ensureDatabase(): Promise<void> {
+  if (!databaseInitialization) {
+    const initialization = initializeDatabase().catch((error: unknown) => {
+      databaseInitialization = null;
+      throw error;
+    });
+    databaseInitialization = initialization;
+    return initialization;
+  }
+  return databaseInitialization;
+}
+
+/** Run a parameterized query after ensuring the schema exists. */
+export async function query<T extends QueryResultRow = QueryResultRow>(
+  sql: string,
+  params: readonly unknown[] = [],
+): Promise<T[]> {
+  await ensureDatabase();
+  const result = await getPool().query<T>(sql, params as any[]);
+  return result.rows;
+}
