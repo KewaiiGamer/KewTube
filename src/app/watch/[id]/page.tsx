@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 
 import { Avatar } from "@/components/avatar";
 import { Comments } from "@/components/comments";
@@ -17,6 +18,8 @@ import {
   type VideoCardData,
 } from "@/components/view-models";
 import { getChannelBackup, getVideoBackup } from "@/lib/backups";
+import { downloadVideoMedia } from "@/lib/media";
+import { getFilePotSettings, isFilePotConfigured } from "@/lib/settings";
 import type { Channel, Video, YouTubeChannelResource, YouTubeVideoResource } from "@/lib/types";
 import { getChannelDetails, getVideoCommentThreads, getVideoDetails } from "@/lib/youtube";
 
@@ -41,6 +44,23 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
     savedVideo = await getVideoBackup(id);
   } catch (error) {
     savedError = errorMessage(error);
+  }
+
+  if (savedVideo?.mediaStatus === "not_configured") {
+    try {
+      const settings = await getFilePotSettings();
+      if (isFilePotConfigured(settings)) {
+        after(async () => {
+          try {
+            await downloadVideoMedia(savedVideo.id, { settings });
+          } catch (error) {
+            console.error(`Unable to retry media download for ${savedVideo.id}`, error);
+          }
+        });
+      }
+    } catch (error) {
+      console.error(`Unable to read FilePot settings for ${savedVideo.id}`, error);
+    }
   }
 
   if (savedVideo) {

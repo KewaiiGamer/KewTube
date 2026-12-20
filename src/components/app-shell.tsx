@@ -12,8 +12,11 @@ import {
   MenuIcon,
   PlusIcon,
   SearchIcon,
+  ShieldIcon,
   UserIcon,
 } from "./icons";
+
+import type { User } from "@/lib/types";
 
 const navItems: { href: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { href: "/", label: "Home", icon: HomeIcon },
@@ -30,8 +33,9 @@ function KewTubeLogo() {
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, user }: { children: ReactNode; user?: User | null }) {
   const pathname = usePathname();
+  const isAdmin = user?.role === "admin";
   const [collapsed, setCollapsed] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const closeImport = useCallback(() => setImportOpen(false), []);
@@ -68,7 +72,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <PlusIcon /><span>Import</span>
           </button>
           <Link className="icon-button masthead__library" href="/library" aria-label="Open library"><LibraryIcon /></Link>
-          <Link className="icon-button masthead__account" href="/login" aria-label="Sign in"><UserIcon /></Link>
+          {isAdmin ? <Link className="icon-button masthead__admin" href="/admin" aria-label="Admin dashboard" title="Admin"><ShieldIcon /></Link> : null}
+          <Link className="icon-button masthead__account" href={isAdmin ? "/admin" : "/login"} aria-label={isAdmin ? "Account" : "Sign in"}><UserIcon /></Link>
         </div>
       </header>
 
@@ -90,6 +95,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {isAdmin ? (
+            <Link href="/admin" className={`guide__link${isActive("/admin") ? " guide__link--active" : ""}`} title="Admin" aria-current={isActive("/admin") ? "page" : undefined}>
+              <span className="guide__icon"><ShieldIcon /></span>
+              <span className="guide__label">Admin</span>
+            </Link>
+          ) : null}
         </nav>
         <div className="guide__footer">
           <span className="guide__footer-dot" />
@@ -108,6 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+        {isAdmin ? <Link href="/admin" className={isActive("/admin") ? "mobile-nav__link mobile-nav__link--active" : "mobile-nav__link"}><ShieldIcon /><span>Admin</span></Link> : null}
         <button type="button" className="mobile-nav__link" onClick={() => setImportOpen(true)}><PlusIcon /><span>Import</span></button>
       </nav>
       <ImportDialog open={importOpen} onClose={closeImport} />

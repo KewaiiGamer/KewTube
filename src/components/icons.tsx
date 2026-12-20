@@ -34,6 +34,9 @@ export function PlusIcon(props: IconProps) {
 export function UserIcon(props: IconProps) {
   return <svg {...defaults} {...props}><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.2 3.4-6 8-6s7.2 1.8 8 6" /></svg>;
 }
+export function ShieldIcon(props: IconProps) {
+  return <svg {...defaults} {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>;
+}
 export function CloseIcon(props: IconProps) {
   return <svg {...defaults} {...props}><path d="m6 6 12 12M18 6 6 18" /></svg>;
 }

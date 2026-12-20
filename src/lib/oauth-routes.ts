@@ -8,6 +8,7 @@ import {
   getOAuthAuthorizationUrl,
   getOAuthConfig,
   signInWithOAuth,
+  shouldUseSecureCookies,
 } from "./auth";
 import type { OAuthProvider } from "./types";
 
@@ -30,7 +31,7 @@ function oauthCookieOptions(maxAge = OAUTH_COOKIE_MAX_AGE) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     path: "/",
     maxAge,
   };
@@ -122,7 +123,7 @@ export async function completeOAuth(
     response.cookies.set(SESSION_COOKIE_NAME, session.token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(),
       path: "/",
       expires: session.expiresAt,
     });

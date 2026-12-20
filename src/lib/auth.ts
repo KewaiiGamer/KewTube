@@ -65,6 +65,21 @@ const SCOPES: Record<OAuthProvider, string> = {
   github: "read:user user:email",
 };
 
+export function shouldUseSecureCookies(): boolean {
+  if (process.env.COOKIE_SECURE !== undefined) {
+    return process.env.COOKIE_SECURE === "true";
+  }
+  const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  if (appUrl) {
+    try {
+      return new URL(appUrl).protocol === "https:";
+    } catch {
+      // Fall back to the runtime default for an invalid APP_URL.
+    }
+  }
+  return process.env.NODE_ENV === "production";
+}
+
 export class AuthError extends Error {
   constructor(
     message: string,
@@ -128,7 +143,7 @@ export async function setSessionCookie(session: Session): Promise<void> {
     value: session.token,
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     path: "/",
     expires: session.expiresAt,
   });
@@ -148,7 +163,7 @@ export async function setOAuthStateCookie(
     value: state,
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     path: "/",
     maxAge: 10 * 60,
   });
@@ -174,7 +189,7 @@ export async function clearSessionCookie(): Promise<void> {
     value: "",
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     path: "/",
     expires: new Date(0),
     maxAge: 0,
