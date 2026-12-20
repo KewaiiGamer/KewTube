@@ -8,8 +8,10 @@ const inputStyle: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   padding: "9px 11px",
-  border: "1px solid #ccc",
+  border: "1px solid var(--border)",
   borderRadius: 6,
+  color: "var(--foreground)",
+  background: "var(--background)",
   font: "inherit",
 };
 
@@ -94,7 +96,7 @@ export function AdminSettings({ initialSettings }: AdminSettingsProps) {
   return (
     <section style={{ marginBottom: 32 }}>
       <h2 style={{ marginTop: 0 }}>FilePot S3 settings</h2>
-      <p style={{ color: "#606060" }}>
+      <p style={{ color: "var(--muted)" }}>
         Status: <strong>{statusInfo.configured ? "Configured" : "Not configured"}</strong>
         {statusInfo.bucket ? ` · Bucket: ${statusInfo.bucket}` : ""}
       </p>
@@ -134,7 +136,7 @@ export function AdminSettings({ initialSettings }: AdminSettingsProps) {
           <button
             type="submit"
             disabled={busy !== null}
-            style={{ padding: "9px 16px", border: 0, borderRadius: 6, background: "#cc0000", color: "#fff", font: "inherit", cursor: "pointer" }}
+            style={{ padding: "9px 16px", border: 0, borderRadius: 6, background: "var(--primary)", color: "var(--primary-foreground)", font: "inherit", cursor: "pointer" }}
           >
             {busy === "save" ? "Saving…" : "Save settings"}
           </button>
@@ -142,18 +144,18 @@ export function AdminSettings({ initialSettings }: AdminSettingsProps) {
             type="button"
             onClick={testConnection}
             disabled={busy !== null}
-            style={{ padding: "9px 16px", border: "1px solid #ccc", borderRadius: 6, background: "#fff", color: "#0f0f0f", font: "inherit", cursor: "pointer" }}
+            style={{ padding: "9px 16px", border: "1px solid var(--border)", borderRadius: 6, background: "var(--card)", color: "var(--foreground)", font: "inherit", cursor: "pointer" }}
           >
             {busy === "test" ? "Testing…" : "Test connection"}
           </button>
         </div>
       </form>
       {notice ? (
-        <p role="status" style={{ color: notice.kind === "error" ? "#c00" : "#087f23" }}>
+        <p role="status" style={{ color: notice.kind === "error" ? "var(--destructive)" : "var(--success)" }}>
           {notice.text}
         </p>
       ) : null}
-      <p style={{ color: "#606060", fontSize: 13 }}>
+      <p style={{ color: "var(--muted)", fontSize: 13 }}>
         The secret key is stored server-side and is never returned to the browser.
       </p>
     </section>

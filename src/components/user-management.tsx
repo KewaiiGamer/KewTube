@@ -17,8 +17,10 @@ export interface UserManagementProps {
 
 const inputStyle: CSSProperties = {
   padding: "9px 11px",
-  border: "1px solid #ccc",
+  border: "1px solid var(--border)",
   borderRadius: 6,
+  color: "var(--foreground)",
+  background: "var(--background)",
   font: "inherit",
 };
 
@@ -125,13 +127,13 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
         <button
           type="submit"
           disabled={submitting}
-          style={{ padding: "9px 16px", border: 0, borderRadius: 6, background: "#cc0000", color: "#fff", font: "inherit", cursor: "pointer" }}
+          style={{ padding: "9px 16px", border: 0, borderRadius: 6, background: "var(--primary)", color: "var(--primary-foreground)", font: "inherit", cursor: "pointer" }}
         >
           {submitting ? "Creating…" : "Create user"}
         </button>
       </form>
       {notice ? (
-        <p role="status" style={{ color: notice.kind === "error" ? "#c00" : "#087f23" }}>
+        <p role="status" style={{ color: notice.kind === "error" ? "var(--destructive)" : "var(--success)" }}>
           {notice.text}
         </p>
       ) : null}
@@ -139,7 +141,7 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #ddd" }}>
+            <tr style={{ borderBottom: "1px solid var(--border)" }}>
               <th style={{ padding: "10px 8px" }}>Email</th>
               <th style={{ padding: "10px 8px" }}>Role</th>
               <th style={{ padding: "10px 8px" }}>Created</th>
@@ -147,7 +149,7 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
           </thead>
           <tbody>
             {users.map((user) => (
-              <tr key={user.id} style={{ borderBottom: "1px solid #eee" }}>
+              <tr key={user.id} style={{ borderBottom: "1px solid var(--border)" }}>
                 <td style={{ padding: "10px 8px" }}>{user.email || "OAuth account without email"}</td>
                 <td style={{ padding: "10px 8px" }}>
                   <select
@@ -166,7 +168,7 @@ export function UserManagement({ initialUsers }: UserManagementProps) {
             ))}
           </tbody>
         </table>
-        {users.length === 0 ? <p style={{ color: "#606060" }}>No users found.</p> : null}
+        {users.length === 0 ? <p style={{ color: "var(--muted)" }}>No users found.</p> : null}
       </div>
     </section>
   );
