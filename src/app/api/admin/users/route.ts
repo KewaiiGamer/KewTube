@@ -24,7 +24,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 function isValidationError(error: unknown): boolean {
-  return error instanceof Error && /valid email address|Password is required/.test(error.message);
+  return error instanceof Error && /valid email address|Password/.test(error.message);
 }
 
 export async function GET(): Promise<NextResponse> {

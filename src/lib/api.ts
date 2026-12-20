@@ -48,6 +48,10 @@ export function apiErrorResponse(error: unknown): NextResponse {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  if (name === "PasswordValidationError") {
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
   if (name === "YouTubeApiError") {
     // YouTube quota/upstream failures are server errors at the application
     // boundary, while its validation/not-found responses remain useful to clients.

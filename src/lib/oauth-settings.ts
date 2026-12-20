@@ -39,13 +39,20 @@ function environmentSettings(provider: OAuthProvider): OAuthConfig | null {
   return { clientId, clientSecret, redirectUri: process.env[env.redirectUri]?.trim() ?? "" };
 }
 
-function storedSettings(value: unknown): OAuthConfig {
+function storedSettings(provider: OAuthProvider, value: unknown): OAuthConfig {
   const record = typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
   const stringField = (key: string): string => typeof record[key] === "string" ? record[key] as string : "";
+  const redirectUri = stringField("redirectUri");
+  // Older dashboards saved the automatic localhost URL explicitly. Treat that
+  // legacy value as automatic so future APP_URL changes take effect.
+  const legacyDefaults = new Set([
+    `http://localhost:3000/api/auth/${provider}/callback`,
+    `http://0.0.0.0:3000/api/auth/${provider}/callback`,
+  ]);
   return {
     clientId: stringField("clientId"),
     clientSecret: stringField("clientSecret"),
-    redirectUri: stringField("redirectUri"),
+    redirectUri: legacyDefaults.has(redirectUri) ? "" : redirectUri,
   };
 }
 
@@ -55,7 +62,7 @@ async function storedOAuthSettings(provider: OAuthProvider): Promise<OAuthConfig
     "SELECT value FROM app_settings WHERE key = $1 LIMIT 1",
     [settingsKey(provider)],
   );
-  return rows[0] ? storedSettings(rows[0].value) : null;
+  return rows[0] ? storedSettings(provider, rows[0].value) : null;
 }
 
 /** A saved dashboard row replaces the provider's environment variables entirely. */

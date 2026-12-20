@@ -83,19 +83,19 @@ describe("initial administrator", () => {
     expect(initialAdminPasswordProblem("a long and private passphrase")).toBeNull();
   });
 
-  it("does not seed an admin with the example password and logs why", async () => {
+  it("rejects an admin with the example password and logs why", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     env.ADMIN_PASSWORD = "change-me-before-first-start";
 
-    await initializeDatabase();
+    await expect(initializeDatabase()).rejects.toThrow(/example value/);
 
     expect(seeded()).toBe(false);
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/initial administrator not seeded: .*example value/));
   });
 
-  it("seeds nothing while ADMIN_PASSWORD is empty", async () => {
+  it("requires admin credentials when no admin exists", async () => {
     env.ADMIN_PASSWORD = "";
-    await initializeDatabase();
+    await expect(initializeDatabase()).rejects.toThrow(/ADMIN_EMAIL and ADMIN_PASSWORD/);
     expect(seeded()).toBe(false);
   });
 
