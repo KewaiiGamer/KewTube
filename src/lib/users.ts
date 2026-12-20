@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 
 import { ensureDatabase, query, withTransaction } from "./db";
+import { PasswordValidationError, passwordProblem } from "./password-policy";
 import type {
   OAuthProfile,
   User,
@@ -80,7 +81,8 @@ export async function createUser(
   role: UserRole = "member",
 ): Promise<User> {
   const normalizedEmail = normalizeEmail(email);
-  if (!password) throw new Error("Password is required");
+  const problem = passwordProblem(password);
+  if (problem) throw new PasswordValidationError(problem);
 
   const passwordHash = await hashPassword(password);
   const rows = await query<UserRow>(

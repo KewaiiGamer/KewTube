@@ -1,7 +1,7 @@
 import "server-only";
 
 import { spawn } from "node:child_process";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
@@ -18,6 +18,7 @@ import {
 import { query } from "./db";
 import { getFilePotSettings, isFilePotConfigured } from "./settings";
 import type { FilePotSettings, MediaDownloadResult, MediaStatus } from "./types";
+import { describeS3Error } from "./s3-errors";
 import { parseYtDlpProgress } from "./yt-dlp-progress";
 
 export interface DownloadVideoMediaOptions {
@@ -26,6 +27,8 @@ export interface DownloadVideoMediaOptions {
   /** Use this directory as is (created if missing, kept afterwards). */
   downloadDirectory?: string;
   ytDlpPath?: string;
+  /** Optional Netscape cookies file used when YouTube requires a bot check. */
+  cookiesFile?: string;
   /** Inject a downloader in tests without changing the production yt-dlp path. */
   downloader?: (videoId: string, directory: string) => Promise<string>;
 }
@@ -173,6 +176,7 @@ async function runYtDlp(
   directory: string,
   ytDlpPath: string,
   onProgress?: (percent: number, detail: string) => void | Promise<void>,
+  cookiesFile?: string,
 ): Promise<string> {
   const outputTemplate = join(directory, `${videoId}.%(ext)s`);
   const child = spawn(ytDlpPath, [
@@ -191,6 +195,7 @@ async function runYtDlp(
     "mp4",
     "--output",
     outputTemplate,
+    ...(cookiesFile ? ["--cookies", cookiesFile] : []),
     `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
   ], { stdio: ["ignore", "pipe", "pipe"] });
 
@@ -253,7 +258,11 @@ export async function downloadVideoMedia(
   await recordMediaStatus(videoId, "downloading");
   let temporaryDirectory: string | null = null;
   let objectKey: string | null = null;
+  const cookiesFile = options.cookiesFile ?? process.env.YOUTUBE_COOKIES_FILE?.trim();
   try {
+    if (cookiesFile && !existsSync(/* turbopackIgnore: true */ cookiesFile)) {
+      throw new Error(`YOUTUBE_COOKIES_FILE does not exist: ${cookiesFile}`);
+    }
     // Inside the try, so an unusable MEDIA_DOWNLOAD_DIR is recorded as a failed
     // download instead of leaving the video stuck in "downloading".
     const { directory, temporary } = await createDownloadDirectory(options);
@@ -262,7 +271,7 @@ export async function downloadVideoMedia(
       ? await options.downloader(videoId, directory)
       : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp", async (percent, detail) => {
           await recordMediaProgress(videoId, percent, detail);
-        });
+        }, cookiesFile);
     const information = await stat(filePath);
     const contentType = contentTypeForFile(filePath);
     objectKey = `videos/${videoId}/${basename(filePath)}`;
@@ -287,7 +296,7 @@ export async function downloadVideoMedia(
       error: null,
     };
   } catch (error) {
-    const message = errorMessage(error);
+    const message = await describeS3Error(error);
     await recordMediaStatus(videoId, "failed", message);
     return {
       videoId,
@@ -361,6 +370,6 @@ export async function testFilePotConnection(
     );
     return { configured: true, ok: true, error: null };
   } catch (error) {
-    return { configured: true, ok: false, error: errorMessage(error) };
+    return { configured: true, ok: false, error: await describeS3Error(error) };
   }
 }

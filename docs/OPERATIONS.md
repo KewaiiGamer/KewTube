@@ -263,6 +263,8 @@ directory, which the server user must be able to create and write.
 | `YOUTUBE_API_KEY or YOUTUBE_OAUTH_ACCESS_TOKEN is required…` | Set `YOUTUBE_API_KEY` in `.env` and run `docker compose up -d` |
 | Search or imports fail with a quota error | The daily quota is used up. It resets at midnight Pacific time. Live search costs 100 units per page ([CONFIGURATION.md](CONFIGURATION.md#youtube-api)) |
 | Every YouTube request fails with `401` although the key is valid | `YOUTUBE_OAUTH_ACCESS_TOKEN` has probably expired. It is sent with every request: replace it or remove it |
+| `Sign in to confirm you’re not a bot` | Export YouTube cookies to a Netscape-format file, set `YOUTUBE_COOKIES_FILE`, and mount that file into the app container at the same path |
+| FilePot returns an XML deserialization error | The S3 endpoint returned an HTML error page. The recorded error now includes the HTTP status and raw response body; verify the endpoint, bucket, credentials, and path-style setting at `/admin` |
 | Media shows "Waiting for FilePot" | FilePot is not configured. Configure it at `/admin`, then open the video's watch page to start the download |
 | Media `failed` with `yt-dlp exited with code 1: …` | The last lines of `yt-dlp` output follow. Update `yt-dlp` ([Media downloads](#media-downloads)). Age-restricted, members-only, private, or region-locked videos may not be downloadable |
 | Media `failed` with `spawn yt-dlp ENOENT` | `yt-dlp` is not on the server's `PATH` (host install) |

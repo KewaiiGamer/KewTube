@@ -5,6 +5,9 @@ import { initialAdminPasswordProblem } from "./password-policy";
 
 let pool: Pool | null = null;
 let databaseInitialization: Promise<void> | null = null;
+const globalForDatabase = globalThis as unknown as {
+  kewtubeDatabaseInitialization?: Promise<void> | null;
+};
 
 /**
  * Idempotent schema for the durable application state. The additional
@@ -214,19 +217,27 @@ async function initializeDatabase(): Promise<void> {
     "INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING",
   );
 
+  const adminResult = await db.query<{ count: string }>(
+    "SELECT COUNT(*)::text AS count FROM users WHERE role = 'admin'",
+  );
+  const hasAdmin = Number(adminResult.rows[0]?.count ?? 0) > 0;
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
-  if (!email || !password) return;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("ADMIN_EMAIL must be a valid email address");
   }
-  const passwordProblem = initialAdminPasswordProblem(password);
-  if (passwordProblem) {
-    // Never create an admin with a guessable password. An admin seeded earlier
-    // keeps working, so an old .env does not break an upgraded deployment.
-    console.error(`KewTube initial administrator not seeded: ${passwordProblem}`);
+  const passwordProblem = password ? initialAdminPasswordProblem(password) : null;
+  if ((email || password) && passwordProblem) {
+    const message = `KewTube initial administrator not seeded: ${passwordProblem}`;
+    console.error(message);
+    if (!hasAdmin) throw new Error(message);
+    // An existing administrator keeps working during an upgrade with an old .env.
     return;
   }
+  if (!hasAdmin && (!email || !password)) {
+    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be configured");
+  }
+  if (passwordProblem || !password) return;
 
   const passwordHash = await bcrypt.hash(password, 12);
   await db.query(
@@ -241,6 +252,18 @@ async function initializeDatabase(): Promise<void> {
 
 /** Initialize the schema once per process, sharing concurrent callers. */
 export function ensureDatabase(): Promise<void> {
+  // Next can load separate module instances in production. Share the promise
+  // through globalThis so schema setup and admin logging happen only once.
+  if (process.env.NODE_ENV === "production") {
+    if (!globalForDatabase.kewtubeDatabaseInitialization) {
+      globalForDatabase.kewtubeDatabaseInitialization = initializeDatabase().catch((error: unknown) => {
+        globalForDatabase.kewtubeDatabaseInitialization = null;
+        throw error;
+      });
+    }
+    return globalForDatabase.kewtubeDatabaseInitialization;
+  }
+
   if (!databaseInitialization) {
     const initialization = initializeDatabase().catch((error: unknown) => {
       databaseInitialization = null;

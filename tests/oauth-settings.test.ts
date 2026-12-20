@@ -87,6 +87,18 @@ describe("OAuth redirect URIs", () => {
     });
   });
 
+  it("treats legacy localhost redirect values as automatic", async () => {
+    settingsTable.set("oauth:google", {
+      clientId: "id",
+      clientSecret: "secret",
+      redirectUri: "http://localhost:3000/api/auth/google/callback",
+    });
+    process.env.APP_URL = "https://new.example";
+    await expect(getOAuthConfig("google")).resolves.toMatchObject({
+      redirectUri: "https://new.example/api/auth/google/callback",
+    });
+  });
+
   it("uses an explicit redirect URI and lets a saved row replace the environment", async () => {
     process.env.GOOGLE_CLIENT_ID = "env-id";
     process.env.GOOGLE_CLIENT_SECRET = "env-secret";
