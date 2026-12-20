@@ -42,6 +42,14 @@ export function safeNextPath(value: string | null | undefined): string {
   return value;
 }
 
+function oauthRedirect(request: NextRequest, nextPath: string, redirectUri: string): URL {
+  try {
+    return new URL(nextPath, new URL(redirectUri).origin);
+  } catch {
+    return new URL(nextPath, request.url);
+  }
+}
+
 function loginRedirect(request: NextRequest, error: string, nextPath: string): NextResponse {
   const url = new URL("/login", request.url);
   url.searchParams.set("error", error);
@@ -117,7 +125,7 @@ export async function completeOAuth(
     if (!config) return fail("oauth_not_configured");
 
     const { session } = await signInWithOAuth(provider, code, config.redirectUri);
-    const response = NextResponse.redirect(new URL(nextPath, request.url));
+    const response = NextResponse.redirect(oauthRedirect(request, nextPath, config.redirectUri));
     // signInWithOAuth also sets this through next/headers. Setting it on the
     // redirect response as well keeps the cookie explicit for all runtimes.
     response.cookies.set(SESSION_COOKIE_NAME, session.token, {
