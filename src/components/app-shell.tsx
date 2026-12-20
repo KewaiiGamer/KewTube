@@ -7,6 +7,7 @@ import { useCallback, useState, type ComponentType, type ReactNode, type SVGProp
 import { ImportDialog } from "./import-dialog";
 import {
   CompassIcon,
+  DownloadIcon,
   HomeIcon,
   LibraryIcon,
   MenuIcon,
@@ -21,6 +22,7 @@ import type { User } from "@/lib/types";
 const navItems: { href: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/library", label: "Library", icon: LibraryIcon },
+  { href: "/downloads", label: "Downloads", icon: DownloadIcon },
   { href: "/search", label: "Search", icon: CompassIcon },
 ];
 

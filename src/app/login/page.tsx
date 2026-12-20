@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const error = firstValue(params.error);
   return (
     <LoginForm
-      providers={getConfiguredOAuthProviders()}
+      providers={await getConfiguredOAuthProviders()}
       nextPath={firstValue(params.next)}
       initialError={error ? ERROR_MESSAGES[error] ?? "Unable to sign in" : undefined}
     />

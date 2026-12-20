@@ -3,7 +3,7 @@ import "server-only";
 import { query } from "@/lib/db";
 import { toChannel, toComment, toVideo } from "@/lib/backups";
 import type { Channel, ChannelRow, Comment, CommentRow, VideoRow } from "@/lib/types";
-import { savedCommentData, savedVideoCard, type CommentData, type VideoCardData } from "./view-models";
+import { mediaDownloadData, savedCommentData, savedVideoCard, type CommentData, type MediaDownloadItem, type VideoCardData } from "./view-models";
 
 export interface SavedVideoQuery {
   channelId?: string;
@@ -51,6 +51,17 @@ export async function listSavedChannels(limit = 24): Promise<Channel[]> {
     [safeLimit],
   );
   return rows.map(toChannel);
+}
+
+export async function listMediaDownloads(limit = 100): Promise<MediaDownloadItem[]> {
+  const safeLimit = Math.min(200, Math.max(1, Math.trunc(limit)));
+  const rows = await query<VideoRow>(
+    `SELECT * FROM videos
+     ORDER BY COALESCE(media_updated_at, created_at) DESC, id ASC
+     LIMIT $1`,
+    [safeLimit],
+  );
+  return rows.map((row) => mediaDownloadData(toVideo(row)));
 }
 
 export async function listSavedComments(videoId: string): Promise<CommentData[]> {

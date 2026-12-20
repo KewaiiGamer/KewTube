@@ -46,7 +46,7 @@ export type BackupInput = string | YouTubeUrlResult;
 const CHANNEL_COLUMNS =
   "id, handle, username, custom_name, title, description, avatar_url, banner_url, subscriber_count, video_count, view_count, social_links, sync_status, sync_error, last_synced_at, raw, backed_up_at, created_at, updated_at";
 const VIDEO_COLUMNS =
-  "id, channel_id, title, description, thumbnail_url, duration_seconds, view_count, like_count, dislike_count, published_at, media_status, media_object_key, media_content_type, media_size_bytes, media_error, media_updated_at, sync_status, sync_error, last_synced_at, raw, backed_up_at, created_at, updated_at";
+  "id, channel_id, title, description, thumbnail_url, duration_seconds, view_count, like_count, dislike_count, published_at, media_status, media_object_key, media_content_type, media_size_bytes, media_error, media_progress, media_progress_detail, media_updated_at, sync_status, sync_error, last_synced_at, raw, backed_up_at, created_at, updated_at";
 const COMMENT_COLUMNS =
   "id, video_id, parent_id, author_name, author_profile_image_url, author_channel_id, text, like_count, reply_count, published_at, raw, backed_up_at, created_at, updated_at";
 const BACKUP_JOB_COLUMNS =
@@ -121,6 +121,8 @@ export function toVideo(row: VideoRow): Video {
     mediaContentType: row.media_content_type,
     mediaSizeBytes: nullableNumber(row.media_size_bytes),
     mediaError: row.media_error,
+    mediaProgress: row.media_progress,
+    mediaProgressDetail: row.media_progress_detail,
     mediaUpdatedAt: nullableDate(row.media_updated_at),
     syncStatus: row.sync_status,
     syncError: row.sync_error,

@@ -74,7 +74,7 @@ export async function startOAuth(
   request: NextRequest,
   provider: OAuthProvider,
 ): Promise<NextResponse> {
-  const config = getOAuthConfig(provider);
+  const config = await getOAuthConfig(provider);
   if (!config) {
     return NextResponse.json(
       { error: `OAuth provider ${provider} is not configured` },
@@ -85,7 +85,7 @@ export async function startOAuth(
   const state = randomBytes(32).toString("base64url");
   const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"));
   const response = NextResponse.redirect(
-    getOAuthAuthorizationUrl(provider, state, config.redirectUri),
+    await getOAuthAuthorizationUrl(provider, state, config.redirectUri),
   );
   response.cookies.set(stateCookieName(provider), state, oauthCookieOptions());
   response.cookies.set(nextCookieName(provider), nextPath, oauthCookieOptions());
@@ -113,7 +113,7 @@ export async function completeOAuth(
   if (!code) return fail("oauth_failed");
 
   try {
-    const config = getOAuthConfig(provider);
+    const config = await getOAuthConfig(provider);
     if (!config) return fail("oauth_not_configured");
 
     const { session } = await signInWithOAuth(provider, code, config.redirectUri);

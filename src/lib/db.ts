@@ -78,6 +78,8 @@ export const SCHEMA_SQL = `
     media_content_type TEXT,
     media_size_bytes BIGINT,
     media_error TEXT,
+    media_progress INTEGER,
+    media_progress_detail TEXT,
     media_updated_at TIMESTAMPTZ,
     sync_status TEXT NOT NULL DEFAULT 'unsynced'
       CHECK (sync_status IN ('unsynced', 'syncing', 'synced', 'failed')),
@@ -159,6 +161,8 @@ const MIGRATION_SQL = `
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_content_type TEXT;
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_size_bytes BIGINT;
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_error TEXT;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_progress INTEGER;
+  ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_progress_detail TEXT;
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS media_updated_at TIMESTAMPTZ;
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS sync_status TEXT NOT NULL DEFAULT 'unsynced';
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS sync_error TEXT;

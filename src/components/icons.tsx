@@ -28,6 +28,9 @@ export function LibraryIcon(props: IconProps) {
 export function CompassIcon(props: IconProps) {
   return <svg {...defaults} {...props}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>;
 }
+export function DownloadIcon(props: IconProps) {
+  return <svg {...defaults} {...props}><path d="M12 3v12m-5-5 5 5 5-5M5 21h14" /></svg>;
+}
 export function PlusIcon(props: IconProps) {
   return <svg {...defaults} {...props}><path d="M12 5v14M5 12h14" /></svg>;
 }

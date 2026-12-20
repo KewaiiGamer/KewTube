@@ -66,6 +66,19 @@ export interface OAuthConfig {
   redirectUri: string;
 }
 
+export interface OAuthSettingsInput {
+  clientId?: string;
+  clientSecret?: string;
+  redirectUri?: string;
+}
+
+export interface OAuthSettingsStatus {
+  configured: boolean;
+  clientId: string;
+  redirectUri: string;
+  hasClientSecret: boolean;
+}
+
 export interface Session {
   token: string;
   userId: number;
@@ -145,6 +158,8 @@ export interface Video {
   mediaContentType: string | null;
   mediaSizeBytes: number | null;
   mediaError: string | null;
+  mediaProgress: number | null;
+  mediaProgressDetail: string | null;
   mediaUpdatedAt: Date | null;
   syncStatus: SyncStatus;
   syncError: string | null;
@@ -171,6 +186,8 @@ export interface VideoRow {
   media_content_type: string | null;
   media_size_bytes: DatabaseBigInt | null;
   media_error: string | null;
+  media_progress: number | null;
+  media_progress_detail: string | null;
   media_updated_at: Date | null;
   sync_status: SyncStatus;
   sync_error: string | null;
@@ -378,4 +395,6 @@ export interface MediaDownloadResult {
   contentType: string | null;
   sizeBytes: number | null;
   error: string | null;
+  progress?: number | null;
+  progressDetail?: string | null;
 }

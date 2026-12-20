@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import type { OAuthProvider } from "@/lib/types";
@@ -156,6 +157,7 @@ export function LoginForm({ providers, nextPath, initialError }: LoginFormProps)
             OAuth sign-in is not configured.
           </p>
         )}
+        <p style={{ color: "var(--muted)", marginTop: 24 }}>New to KewTube? <Link href={`/register?next=${encodeURIComponent(destination)}`} style={{ color: "var(--ring)" }}>Create an account</Link></p>
       </section>
     </main>
   );

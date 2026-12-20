@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 
 import { query } from "./db";
 import type {
-  OAuthConfig,
   OAuthProfile,
   OAuthProvider,
   Session,
@@ -20,32 +19,14 @@ import {
   seedInitialAdmin,
   verifyPassword,
 } from "./users";
+import { getConfiguredOAuthProviders, getOAuthConfig } from "./oauth-settings";
 
 export { findOrCreateOAuthUser, hashPassword, seedInitialAdmin, verifyPassword };
+export { getConfiguredOAuthProviders, getOAuthConfig };
 
 export const SESSION_COOKIE_NAME = "kewtube_session";
 export const OAUTH_STATE_COOKIE_PREFIX = "kewtube_oauth_state";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
-const OAUTH_PROVIDERS: readonly OAuthProvider[] = ["google", "discord", "github"];
-
-const OAUTH_ENV = {
-  google: {
-    clientId: "GOOGLE_CLIENT_ID",
-    clientSecret: "GOOGLE_CLIENT_SECRET",
-    redirectUri: "GOOGLE_REDIRECT_URI",
-  },
-  discord: {
-    clientId: "DISCORD_CLIENT_ID",
-    clientSecret: "DISCORD_CLIENT_SECRET",
-    redirectUri: "DISCORD_REDIRECT_URI",
-  },
-  github: {
-    clientId: "GITHUB_CLIENT_ID",
-    clientSecret: "GITHUB_CLIENT_SECRET",
-    redirectUri: "GITHUB_REDIRECT_URI",
-  },
-} as const;
 
 const AUTHORIZATION_ENDPOINTS: Record<OAuthProvider, string> = {
   google: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -234,41 +215,12 @@ export async function requireAdmin(): Promise<User> {
   return user;
 }
 
-function defaultRedirectUri(provider: OAuthProvider): string {
-  const baseUrl =
-    process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return new URL(`/api/auth/${provider}/callback`, baseUrl).toString();
-}
-
-/** Return null when a provider's client credentials are not configured. */
-export function getOAuthConfig(
-  provider: OAuthProvider,
-  redirectUri?: string,
-): OAuthConfig | null {
-  const env = OAUTH_ENV[provider];
-  const clientId = process.env[env.clientId]?.trim();
-  const clientSecret = process.env[env.clientSecret]?.trim();
-  if (!clientId || !clientSecret) return null;
-
-  return {
-    clientId,
-    clientSecret,
-    redirectUri:
-      redirectUri || process.env[env.redirectUri]?.trim() || defaultRedirectUri(provider),
-  };
-}
-
-/** Providers available to a later login page, based only on server env vars. */
-export function getConfiguredOAuthProviders(): OAuthProvider[] {
-  return OAUTH_PROVIDERS.filter((provider) => getOAuthConfig(provider) !== null);
-}
-
-export function getOAuthAuthorizationUrl(
+export async function getOAuthAuthorizationUrl(
   provider: OAuthProvider,
   state?: string,
   redirectUri?: string,
-): string {
-  const config = getOAuthConfig(provider, redirectUri);
+): Promise<string> {
+  const config = await getOAuthConfig(provider, redirectUri);
   if (!config) throw new Error(`OAuth provider ${provider} is not configured`);
 
   const url = new URL(AUTHORIZATION_ENDPOINTS[provider]);
@@ -351,7 +303,7 @@ export async function exchangeOAuthCode(
   redirectUri?: string,
 ): Promise<OAuthProfile> {
   if (!code) throw new Error("OAuth authorization code is required");
-  const config = getOAuthConfig(provider, redirectUri);
+  const config = await getOAuthConfig(provider, redirectUri);
   if (!config) throw new Error(`OAuth provider ${provider} is not configured`);
 
   const tokenResponse = await fetch(TOKEN_ENDPOINTS[provider], {
@@ -459,7 +411,7 @@ export async function signInWithPassword(
 }
 
 // Google-specific convenience helpers for the later Google auth routes.
-export function getGoogleAuthorizationUrl(state?: string): string {
+export async function getGoogleAuthorizationUrl(state?: string): Promise<string> {
   return getOAuthAuthorizationUrl("google", state);
 }
 

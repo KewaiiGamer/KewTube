@@ -29,6 +29,8 @@ export interface WatchVideoData extends VideoCardData {
   dislikeCount: number | null;
   mediaStatus: MediaStatus | null;
   mediaError: string | null;
+  mediaProgress: number | null;
+  mediaProgressDetail: string | null;
   isSaved: boolean;
 }
 
@@ -106,6 +108,8 @@ export function savedWatchVideo(video: Video, channel: Channel | null): WatchVid
     dislikeCount: video.dislikeCount,
     mediaStatus: video.mediaStatus,
     mediaError: video.mediaError,
+    mediaProgress: video.mediaProgress,
+    mediaProgressDetail: video.mediaProgressDetail,
     isSaved: true,
   };
 }
@@ -121,6 +125,8 @@ export function youtubeWatchVideo(
     dislikeCount: video.dislikeCount,
     mediaStatus: null,
     mediaError: null,
+    mediaProgress: null,
+    mediaProgressDetail: null,
     isSaved: false,
   };
 }
@@ -160,6 +166,30 @@ export function youtubeChannelData(channel: YouTubeChannelResource): ChannelData
     syncError: null,
     lastSyncedAt: null,
     isSaved: false,
+  };
+}
+
+export interface MediaDownloadItem {
+  id: string;
+  title: string;
+  thumbnailUrl: string | null;
+  mediaStatus: MediaStatus;
+  mediaProgress: number | null;
+  mediaProgressDetail: string | null;
+  mediaError: string | null;
+  mediaUpdatedAt: Date | string | null;
+}
+
+export function mediaDownloadData(video: Video): MediaDownloadItem {
+  return {
+    id: video.id,
+    title: video.title || "Untitled video",
+    thumbnailUrl: video.thumbnailUrl,
+    mediaStatus: video.mediaStatus,
+    mediaProgress: video.mediaProgress,
+    mediaProgressDetail: video.mediaProgressDetail,
+    mediaError: video.mediaError,
+    mediaUpdatedAt: video.mediaUpdatedAt,
   };
 }
 

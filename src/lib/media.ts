@@ -1,11 +1,10 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { promisify } from "node:util";
 
 import {
   DeleteObjectCommand,
@@ -19,8 +18,7 @@ import {
 import { query } from "./db";
 import { getFilePotSettings, isFilePotConfigured } from "./settings";
 import type { FilePotSettings, MediaDownloadResult, MediaStatus } from "./types";
-
-const execFileAsync = promisify(execFile);
+import { parseYtDlpProgress } from "./yt-dlp-progress";
 
 export interface DownloadVideoMediaOptions {
   settings?: FilePotSettings;
@@ -59,13 +57,40 @@ async function recordMediaStatus(
   error: string | null = null,
 ): Promise<void> {
   await query(
-    `INSERT INTO videos (id, media_status, media_error, media_updated_at)
-     VALUES ($1, $2, $3, NOW())
+    `INSERT INTO videos (id, media_status, media_error, media_progress, media_progress_detail, media_updated_at)
+     VALUES ($1, $2, $3,
+       CASE WHEN $2 IN ('pending', 'downloading') THEN 0 WHEN $2 = 'not_configured' THEN NULL ELSE NULL END,
+       CASE WHEN $2 = 'pending' THEN 'Waiting to download' WHEN $2 = 'downloading' THEN 'Starting download' WHEN $2 = 'failed' THEN $3 ELSE NULL END,
+       NOW())
      ON CONFLICT (id) DO UPDATE SET
        media_status = EXCLUDED.media_status,
        media_error = EXCLUDED.media_error,
+       media_progress = CASE
+         WHEN $2 IN ('pending', 'downloading') THEN 0
+         WHEN $2 = 'not_configured' THEN NULL
+         ELSE videos.media_progress
+       END,
+       media_progress_detail = CASE
+         WHEN $2 = 'pending' THEN 'Waiting to download'
+         WHEN $2 = 'downloading' THEN 'Starting download'
+         WHEN $2 = 'not_configured' THEN NULL
+         WHEN $2 = 'failed' THEN $3
+         ELSE videos.media_progress_detail
+       END,
        media_updated_at = NOW()`,
     [videoId, status, error],
+  );
+}
+
+async function recordMediaProgress(
+  videoId: string,
+  progress: number,
+  detail: string,
+): Promise<void> {
+  await query(
+    `UPDATE videos SET media_progress = $2, media_progress_detail = $3, media_updated_at = NOW()
+     WHERE id = $1`,
+    [videoId, Math.max(0, Math.min(100, Math.round(progress))), detail],
   );
 }
 
@@ -82,6 +107,8 @@ async function recordReadyMedia(
        media_content_type = $3,
        media_size_bytes = $4,
        media_error = NULL,
+       media_progress = 100,
+       media_progress_detail = 'Downloaded',
        media_updated_at = NOW()
      WHERE id = $1`,
     [videoId, objectKey, contentType, sizeBytes],
@@ -123,22 +150,47 @@ async function runYtDlp(
   videoId: string,
   directory: string,
   ytDlpPath: string,
+  onProgress?: (percent: number, detail: string) => void | Promise<void>,
 ): Promise<string> {
   const outputTemplate = join(directory, `${videoId}.%(ext)s`);
-  await execFileAsync(
-    ytDlpPath,
-    [
-      "--no-playlist",
-      "--no-progress",
-      "--no-part",
-      "--merge-output-format",
-      "mp4",
-      "--output",
-      outputTemplate,
-      `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
-    ],
-    { maxBuffer: 4 * 1024 * 1024 },
-  );
+  const child = spawn(ytDlpPath, [
+    "--no-playlist",
+    "--newline",
+    "--no-part",
+    "--merge-output-format",
+    "mp4",
+    "--output",
+    outputTemplate,
+    `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+
+  let output = "";
+  let pending = "";
+  let progressQueue = Promise.resolve();
+  const consume = (chunk: Buffer) => {
+    const text = chunk.toString();
+    output = (output + text).slice(-4 * 1024 * 1024);
+    pending += text;
+    const lines = pending.split(/\r?\n/);
+    pending = lines.pop() ?? "";
+    for (const line of lines) {
+      const progress = parseYtDlpProgress(line);
+      if (!progress || !onProgress) continue;
+      progressQueue = progressQueue.then(() => onProgress(progress.percent, progress.detail)).catch(() => undefined);
+    }
+  };
+  child.stdout.on("data", consume);
+  child.stderr.on("data", consume);
+
+  const exitCode = await new Promise<number>((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code) => resolve(code ?? 1));
+  });
+  await progressQueue;
+  if (exitCode !== 0) {
+    const detail = output.trim().split(/\r?\n/).slice(-3).join(" ");
+    throw new Error(`yt-dlp exited with code ${exitCode}${detail ? `: ${detail}` : ""}`);
+  }
   const file = await findDownloadedFile(directory);
   if (!file) throw new Error("yt-dlp completed without producing a media file");
   return file;
@@ -178,7 +230,9 @@ export async function downloadVideoMedia(
   try {
     const filePath = options.downloader
       ? await options.downloader(videoId, directory)
-      : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp");
+      : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp", async (percent, detail) => {
+          await recordMediaProgress(videoId, percent, detail);
+        });
     const information = await stat(filePath);
     const contentType = contentTypeForFile(filePath);
     objectKey = `videos/${videoId}/${basename(filePath)}`;

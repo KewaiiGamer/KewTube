@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { Avatar } from "@/components/avatar";
 import { Comments } from "@/components/comments";
 import { EmptyState } from "@/components/empty-state";
+import { MediaProgress } from "@/components/media-progress";
 import { formatCount, formatDate, youtubeWatchUrl } from "@/components/format";
 import { AlertIcon, CheckIcon, ExternalLinkIcon, ThumbDownIcon, ThumbUpIcon } from "@/components/icons";
 import { SaveButton, ShareButton } from "@/components/interactive";
@@ -147,6 +148,13 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
             title={video.title}
             thumbnailUrl={video.thumbnailUrl}
           />
+          {video.isSaved ? <MediaProgress
+            videoId={video.id}
+            initialStatus={video.mediaStatus}
+            initialProgress={video.mediaProgress}
+            initialDetail={video.mediaProgressDetail}
+            initialError={video.mediaError}
+          /> : null}
           <h1 className="watch-title">{video.title}</h1>
           <div className="watch-byline">
             <div className="watch-channel">

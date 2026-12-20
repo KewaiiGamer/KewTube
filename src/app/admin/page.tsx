@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { AdminSettings } from "@/components/admin-settings";
+import { OAuthSettings } from "@/components/oauth-settings";
 import { UserManagement } from "@/components/user-management";
 import { AuthError, requireAdmin } from "@/lib/auth";
+import { getOAuthSettingsStatus } from "@/lib/oauth-settings";
 import { getFilePotSettingsStatus } from "@/lib/settings";
 import type { User } from "@/lib/types";
 import { listUsers } from "@/lib/users";
@@ -21,9 +23,10 @@ export default async function AdminPage() {
     throw error;
   }
 
-  const [settings, users] = await Promise.all([
+  const [settings, users, oauthSettings] = await Promise.all([
     getFilePotSettingsStatus(),
     listUsers(),
+    getOAuthSettingsStatus(),
   ]);
 
   return (
@@ -62,6 +65,7 @@ export default async function AdminPage() {
       </header>
 
       <AdminSettings initialSettings={settings} />
+      <OAuthSettings initialSettings={oauthSettings} />
       <UserManagement
         initialUsers={users.map((member) => ({
           id: member.id,
