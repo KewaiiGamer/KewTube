@@ -358,6 +358,17 @@ export async function exchangeOAuthCode(
     throw new Error(`OAuth profile request failed for ${provider} (${profileResponse.status})`);
   }
   const raw = asRecord(await readJson(profileResponse));
+  const expiresIn = Number(tokens.expires_in);
+  const rawWithTokens = {
+    ...raw,
+    kewtubeOAuth: {
+      accessToken,
+      refreshToken: stringValue(tokens.refresh_token),
+      expiresAt: Number.isFinite(expiresIn) && expiresIn > 0
+        ? new Date(Date.now() + expiresIn * 1000).toISOString()
+        : null,
+    },
+  };
 
   if (provider === "github") {
     // GitHub's public profile email can be null; use its verified email list.
@@ -378,10 +389,10 @@ export async function exchangeOAuthCode(
     } catch {
       // A public profile can still be used when the email-list request fails.
     }
-    return normalizeOAuthProfile(provider, { ...raw, emails });
+    return normalizeOAuthProfile(provider, { ...rawWithTokens, emails });
   }
 
-  return normalizeOAuthProfile(provider, raw);
+  return normalizeOAuthProfile(provider, rawWithTokens);
 }
 
 /** Complete an OAuth callback using the same session cookie as password login. */

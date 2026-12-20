@@ -34,6 +34,8 @@ For media downloads, install `yt-dlp` (for example, `python3 -m pip install --us
 
 If YouTube asks you to confirm that you are not a bot, export your YouTube cookies to a Netscape-format file and set `YOUTUBE_COOKIES_FILE` to its path. In Docker Compose, mount that file into the app container at the same path. FilePot S3 errors now include the HTTP status and raw response body to make HTML error pages easier to diagnose.
 
+KewTube also requires a valid member login for downloads and synchronization APIs. When a member signs in with Google, KewTube stores the OAuth access token server-side and uses it to resolve YouTube player URLs without manually storing YouTube cookies. The cookie-file path remains a fallback for accounts without a valid Google token.
+
 ## Configuration
 
 `.env` is ignored by Git. Keep YouTube, OAuth, database, administrator, and FilePot secrets server-side.
