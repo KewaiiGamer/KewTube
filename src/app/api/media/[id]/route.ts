@@ -5,15 +5,12 @@ import { NextResponse } from "next/server";
 
 import { withMemberAccess } from "../../../../lib/api";
 import { getMediaObject } from "../../../../lib/media";
+import { describeS3Error } from "../../../../lib/s3-errors";
 
 type RouteContext = { params: Promise<{ id: string }> };
 type MediaBody = NonNullable<GetObjectCommandOutput["Body"]>;
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function s3ErrorResponse(error: unknown): NextResponse {
+async function s3ErrorResponse(error: unknown): Promise<NextResponse> {
   const record = typeof error === "object" && error !== null
     ? error as Record<string, unknown>
     : {};
@@ -29,7 +26,7 @@ function s3ErrorResponse(error: unknown): NextResponse {
     : name === "InvalidRange" || httpStatus === 416
       ? 416
       : 500;
-  return NextResponse.json({ error: errorMessage(error) }, { status });
+  return NextResponse.json({ error: await describeS3Error(error) }, { status });
 }
 
 /** Convert SDK Node/browser streams into a web stream accepted by Response. */

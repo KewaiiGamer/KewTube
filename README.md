@@ -32,6 +32,8 @@ KewTube is a self-hosted YouTube backup viewer built with Next.js, PostgreSQL, y
 
 For media downloads, install `yt-dlp` (for example, `python3 -m pip install --user yt-dlp`) and FFmpeg using your operating system's package manager. Metadata backups can still be saved when media download or FilePot is unavailable.
 
+If YouTube asks you to confirm that you are not a bot, export your YouTube cookies to a Netscape-format file and set `YOUTUBE_COOKIES_FILE` to its path. In Docker Compose, mount that file into the app container at the same path. FilePot S3 errors now include the HTTP status and raw response body to make HTML error pages easier to diagnose.
+
 ## Configuration
 
 `.env` is ignored by Git. Keep YouTube, OAuth, database, administrator, and FilePot secrets server-side.
@@ -42,6 +44,7 @@ For media downloads, install `yt-dlp` (for example, `python3 -m pip install --us
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and credentials for the Compose PostgreSQL service. Empty values fall back to `kewtube`, `postgres`, and `postgres`; set a strong password before the first start. |
 | `YOUTUBE_API_KEY` | Server-side YouTube Data API v3 key. Enable the API and monitor quota in Google Cloud. |
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | Optional owner OAuth access token for owner-only YouTube fields such as dislike counts. Public API-key responses keep hidden dislikes as `null`. |
+| `YOUTUBE_COOKIES_FILE` | Optional path to a Netscape cookies file used when YouTube requires a bot check. Mount the file into the app container at the same path. |
 | `APP_URL` | Public application URL. OAuth callback URLs follow it, and an `https:` URL makes session cookies `Secure`. |
 | `COOKIE_SECURE` | Optional `true` or `false` override for the `Secure` cookie flag. Empty means automatic. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. Empty by default; nothing is seeded until both are set. The password needs at least 8 characters. |
