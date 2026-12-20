@@ -23,12 +23,12 @@ ENV NODE_ENV=production \
 
 # yt-dlp downloads media and FFmpeg is used when formats need to be merged or
 # converted. Python and pip are installed explicitly in the runtime image.
-RUN apt-get update \
+RUN mkdir -p /data/tmp /data/media \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
        ca-certificates ffmpeg python3 python3-pip \
     && python3 -m pip install --no-cache-dir --break-system-packages yt-dlp \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data/tmp /data/media \
     && chown -R node:node /data
 
 # Next.js standalone output contains the production server and its traced
