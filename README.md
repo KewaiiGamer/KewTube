@@ -41,6 +41,7 @@ For media downloads, install `yt-dlp` (for example, `python3 -m pip install --us
 | `DATABASE_URL` | PostgreSQL connection used by local development. Compose derives its app connection from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and credentials for the Compose PostgreSQL service. Change the default password before a public deployment. |
 | `YOUTUBE_API_KEY` | Server-side YouTube Data API v3 key. Enable the API and monitor quota in Google Cloud. |
+| `YOUTUBE_OAUTH_ACCESS_TOKEN` | Optional owner OAuth access token for owner-only YouTube fields such as dislike counts. Public API-key responses keep hidden dislikes as `null`. |
 | `APP_URL` | Public application URL used to derive OAuth callback URLs. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. |
