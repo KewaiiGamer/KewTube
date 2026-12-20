@@ -10,6 +10,7 @@ import {
   signInWithOAuth,
   shouldUseSecureCookies,
 } from "./auth";
+import { appUrl } from "./app-url";
 import type { OAuthProvider } from "./types";
 
 const OAUTH_PROVIDERS: readonly OAuthProvider[] = ["google", "discord", "github"];
@@ -46,12 +47,12 @@ function oauthRedirect(request: NextRequest, nextPath: string, redirectUri: stri
   try {
     return new URL(nextPath, new URL(redirectUri).origin);
   } catch {
-    return new URL(nextPath, request.url);
+    return appUrl(nextPath, request.url);
   }
 }
 
 function loginRedirect(request: NextRequest, error: string, nextPath: string): NextResponse {
-  const url = new URL("/login", request.url);
+  const url = appUrl("/login", request.url);
   url.searchParams.set("error", error);
   if (nextPath !== "/") url.searchParams.set("next", nextPath);
   return NextResponse.redirect(url);

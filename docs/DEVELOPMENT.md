@@ -53,6 +53,8 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/job-routes.test.ts` | Backup-job status, error lookup, and authentication |
 | `tests/yt-dlp-progress.test.ts` | Parsing `yt-dlp` progress lines |
 | `tests/session-checks.test.ts` | The proxy's public paths and redirects, `requirePageUser` and `requirePageAdmin`, a page that reads no data without a session, a check that every protected page calls a guard, and server actions that refuse an expired session |
+| `tests/downloads-list.test.tsx` | Retry download button visibility for failed, unconfigured, queued, and ready media states |
+| `tests/logout.test.ts` | Logout and proxy login redirects use `APP_URL` instead of the container request host, with request-URL fallback |
 | `tests/oauth-settings.test.ts` | OAuth settings precedence: environment versus saved row, the automatic redirect URI that follows `APP_URL`, explicit overrides, and a status without secrets |
 | `tests/media.test.ts` | `MEDIA_DOWNLOAD_DIR`: per-download directories under it, their removal, and a `failed` status when the directory cannot be created |
 | `tests/configuration.test.ts` | The `Secure` cookie rules (`COOKIE_SECURE`, `APP_URL`, `NODE_ENV`) and the initial administrator seed's password check |

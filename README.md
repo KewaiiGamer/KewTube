@@ -47,7 +47,7 @@ KewTube also requires a valid member login for downloads and synchronization API
 | `YOUTUBE_API_KEY` | Server-side YouTube Data API v3 key. Enable the API and monitor quota in Google Cloud. |
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | Optional owner OAuth access token for owner-only YouTube fields such as dislike counts. Public API-key responses keep hidden dislikes as `null`. |
 | `YOUTUBE_COOKIES_FILE` | Optional path to a Netscape cookies file used when YouTube requires a bot check. Mount the file into the app container at the same path. |
-| `APP_URL` | Public application URL. OAuth callback URLs follow it, and an `https:` URL makes session cookies `Secure`. |
+| `APP_URL` | Public application URL. Login and OAuth callback redirects follow it, and an `https:` URL makes session cookies `Secure`. |
 | `COOKIE_SECURE` | Optional `true` or `false` override for the `Secure` cookie flag. Empty means automatic. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. Empty by default; nothing is seeded until both are set. The password needs at least 8 characters. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. Leave the redirect URI empty to follow `APP_URL`. |
@@ -129,6 +129,7 @@ To rebuild after application changes, run `docker compose up --build -d` again. 
 - Channel imports use the uploads playlist, follow pagination, and deduplicate video IDs. Metadata and comments are upserted so refreshes preserve previously successful records.
 - API, quota, comment, and media failures can produce a partial import without erasing existing data.
 - `yt-dlp` downloads media with progress reporting and FFmpeg supports format merging/conversion. Successfully downloaded files are uploaded to FilePot under video-specific object keys; PostgreSQL stores object references, progress, and media status, not media bytes.
+- The `/downloads` page provides **Retry download** for failed, unconfigured, and queued items. `POST /api/videos/<id>/media` retries only the media operation and preserves metadata and comments.
 - Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
 
 ## Verification

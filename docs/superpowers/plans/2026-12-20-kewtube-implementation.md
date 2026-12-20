@@ -61,17 +61,17 @@
 ## Task 3: Application API routes
 
 **Files:**
-- Create: `src/app/api/videos/route.ts`, `src/app/api/videos/[id]/route.ts`, `src/app/api/channels/route.ts`, `src/app/api/search/route.ts`, `src/app/api/media/[id]/route.ts`, `src/app/api/health/route.ts`, `src/app/api/jobs/[id]/route.ts`.
+- Create: `src/app/api/videos/route.ts`, `src/app/api/videos/[id]/route.ts`, `src/app/api/videos/[id]/media/route.ts`, `src/app/api/channels/route.ts`, `src/app/api/search/route.ts`, `src/app/api/media/[id]/route.ts`, `src/app/api/health/route.ts`, `src/app/api/jobs/[id]/route.ts`.
 
 **Interfaces:**
 - Consumes: backup service functions and media storage helpers.
-- Produces: JSON import/search/refresh/delete responses, media streaming and progress responses,
+- Produces: JSON import/search/refresh/delete responses, media streaming, progress, and retry responses,
   finished backup-job status and error lookup, and health status. Video and channel import POSTs finish
   before returning a `jobId`; media progress is polled through the media/download endpoints.
 
 - [ ] **Step 1:** Implement validated POST routes for video/channel URL imports and GET search with query/type parameters.
 - [ ] **Step 2:** Implement video GET/DELETE and refresh POST routes with proper 400/404/500 responses.
-- [ ] **Step 3:** Implement media GET with S3 `GetObjectCommand`, content headers, and HTTP Range forwarding; return 404 when media is not ready.
+- [ ] **Step 3:** Implement media GET with S3 `GetObjectCommand`, content headers, and HTTP Range forwarding; return 404 when media is not ready. Add the media retry POST endpoint.
 - [ ] **Step 4:** Run `npx tsc --noEmit` and focused route/service tests; expected PASS.
 
 ## Task 4: YouTube-style interface and browsing pages

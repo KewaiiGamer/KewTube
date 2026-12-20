@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { appUrl } from "@/lib/app-url";
 import { SESSION_COOKIE_NAME, clearSessionCookie, shouldUseSecureCookies } from "@/lib/auth";
 import { query } from "@/lib/db";
 
@@ -20,7 +21,7 @@ async function logout(request: NextRequest): Promise<NextResponse> {
   const acceptsHtml = request.headers.get("accept")?.includes("text/html");
   const isForm = request.headers.get("content-type")?.includes("application/x-www-form-urlencoded");
   if (request.method === "GET" || acceptsHtml || isForm) {
-    const response = NextResponse.redirect(new URL("/login", request.url));
+    const response = NextResponse.redirect(appUrl("/login", request.url));
     // Make the expiry explicit on redirect responses as well as through
     // next/headers, so the browser cannot retain an old session cookie.
     response.cookies.set(SESSION_COOKIE_NAME, "", {
