@@ -15,7 +15,7 @@
 - Use Next.js App Router and PostgreSQL; do not introduce Express or SQLite.
 - Reproduce YouTube's desktop design: 56px masthead, 240px/72px guide, responsive grids, watch and channel layouts, Roboto/Arial, YouTube colors.
 - Keep `YOUTUBE_API_KEY`, FilePot credentials, and password/session secrets server-side.
-- Require email/password or Google/Discord/GitHub OAuth2 authentication with `admin` and `member` roles; member APIs also accept per-user API keys. Only admins can access user management and FilePot settings.
+- Require email/password or Google/Discord/GitHub OAuth2 authentication with `admin` and `member` roles; member APIs also accept per-user API keys, while API-key management requires a session cookie. Only admins can access user management and FilePot settings.
 - Synchronize video like/dislike counts and rich channel metadata; surface unsynced warnings and channel-wide video sync actions.
 - Store media in FilePot S3-compatible object storage, not Git or PostgreSQL.
 - Support URL imports, live YouTube search, saved-only home/recommendations, comments/replies, refresh/delete, partial-import status, and admin S3 configuration.
@@ -65,7 +65,7 @@
 
 **Interfaces:**
 - Consumes: backup service functions and media storage helpers.
-- Produces: JSON import/search/refresh/delete responses, media streaming responses, backup-job polling, and health status.
+- Produces: JSON import/search/refresh/delete responses, media streaming responses, backup-job status and error lookup, and health status.
 
 - [ ] **Step 1:** Implement validated POST routes for video/channel URL imports and GET search with query/type parameters.
 - [ ] **Step 2:** Implement video GET/DELETE and refresh POST routes with proper 400/404/500 responses.
@@ -99,7 +99,7 @@
 - [ ] **Step 1:** Implement login/logout/session routes and middleware redirects for unauthenticated browser requests; protect admin APIs with `requireAdmin`.
 - [ ] **Step 2:** Build the login form and admin-only FilePot settings form for endpoint, bucket, region, access key, secret key, and path-style mode, including save/test status.
 - [ ] **Step 3:** Implement connection testing with S3 `HeadBucketCommand` and user management APIs/UI for creating and listing members with roles.
-- [ ] **Step 4:** Implement per-user API-key creation and revocation, bearer authentication, and backup-job polling with focused tests.
+- [ ] **Step 4:** Implement per-user API-key creation and revocation, bearer authentication, session-only key management, and backup-job status and error lookup with focused tests.
 - [ ] **Step 5:** Run type/build checks; expected PASS.
 
 ## Task 6: Containerization, documentation, and publication

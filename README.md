@@ -56,11 +56,13 @@ OAuth providers can also be configured at `/admin`. Values saved in the admin da
 ### API keys
 
 Signed-in members can open `/api-keys` to create, copy, list, and revoke API keys. The full token is
-shown only when the key is created; KewTube stores its SHA-256 hash. Send the token to any member API
-route as `Authorization: Bearer <key>`. API keys act as the owning user and use the same permissions
-and saved data as a signed-in session.
+shown only when the key is created; KewTube stores its SHA-256 hash. Send the token to bearer-enabled
+member API routes as `Authorization: Bearer <key>`. API keys act as the owning user and use the same
+permissions and saved data as a signed-in session. The `/api-keys` page and `/api/api-keys` management routes
+require the session cookie; a bearer key cannot create, list, or revoke keys.
 
-For example, request a video sync and media download, then poll its job and media progress:
+For example, request a video sync and media download. The response includes a `jobId` for retrieving
+the finished job's status and error; media progress can be polled separately:
 
 ```sh
 curl -H "Authorization: Bearer YOUR_API_KEY" \

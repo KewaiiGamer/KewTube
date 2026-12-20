@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireUser } from "./auth";
+import { requireSessionUser, requireUser } from "./auth";
 import type { User } from "./types";
 
 /** A client-correction error that should be returned as HTTP 400. */
@@ -69,12 +69,22 @@ export async function withApiErrors(
   }
 }
 
-/** Every member API uses the same authentication check and AuthError mapping. */
+/** Member APIs accept either a session cookie or an API key. */
 export async function withMemberAccess(
   handler: (user: User) => Promise<Response>,
 ): Promise<Response> {
   return withApiErrors(async () => {
     const user = await requireUser();
+    return handler(user);
+  });
+}
+
+/** API-key management requires a browser session, not a bearer key. */
+export async function withSessionAccess(
+  handler: (user: User) => Promise<Response>,
+): Promise<Response> {
+  return withApiErrors(async () => {
+    const user = await requireSessionUser();
     return handler(user);
   });
 }

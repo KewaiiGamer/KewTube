@@ -138,7 +138,8 @@ KewTube API keys are user credentials for programmatic access, separate from the
 environment variable for them. The raw token is returned once at creation, and PostgreSQL stores only
 its SHA-256 hash, a display prefix, the owning user, and lifecycle timestamps. Send the token as
 `Authorization: Bearer <key>` to member API routes. Keys inherit the owning user's role and are
-revoked when that user is deleted.
+revoked when that user is deleted. The `/api-keys` page and `/api/api-keys` management routes require
+a session cookie, so a bearer key cannot manage other keys.
 
 ## Where data is stored
 

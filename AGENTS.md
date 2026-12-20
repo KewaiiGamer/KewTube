@@ -97,7 +97,7 @@ practices" that these sources do not ask for.
   `/register` or by signing in with a configured OAuth provider.
 - API keys: Members can create and revoke per-user bearer tokens at `/api-keys`. Raw tokens are
   shown once; only SHA-256 hashes are stored. API keys authenticate as the owning user and inherit
-  their role.
+  their role. Key management requires a session cookie; bearer keys cannot manage other keys.
 - GitHub token: stored at `/home/t3/.config/kewtube/github_token` with owner-only permissions, or
   provided through an environment variable. Never print, log, or commit it.
 

@@ -17,7 +17,8 @@ vi.mock("../src/lib/oauth-settings", () => ({
 
 import { cookies, headers } from "next/headers";
 import { authenticateApiKey } from "../src/lib/api-keys";
-import { getCurrentUser } from "../src/lib/auth";
+import { getCurrentUser, requireSessionUser } from "../src/lib/auth";
+import { GET as getAdminUsers } from "../src/app/api/admin/users/route";
 import { query } from "../src/lib/db";
 import { seedInitialAdmin } from "../src/lib/users";
 
@@ -67,6 +68,25 @@ describe("API key authentication", () => {
     expect(await getCurrentUser()).toMatchObject({ id: member.id, email: member.email });
     expect(authenticateApiKeyMock).not.toHaveBeenCalled();
     expect(headersMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects bearer-only requests for session-only authentication", async () => {
+    const headerGet = vi.fn((name: string) => name === "authorization" ? "Bearer kt_test" : null);
+    headersMock.mockResolvedValue({ get: headerGet } as any);
+
+    await expect(requireSessionUser()).rejects.toMatchObject({ name: "AuthError", status: 401 });
+    expect(authenticateApiKeyMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 for a member bearer key on an admin route", async () => {
+    const headerGet = vi.fn((name: string) => name === "authorization" ? "Bearer kt_test" : null);
+    headersMock.mockResolvedValue({ get: headerGet } as any);
+    authenticateApiKeyMock.mockResolvedValue(member);
+
+    const response = await getAdminUsers();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Administrator access required" });
+    expect(authenticateApiKeyMock).toHaveBeenCalledWith("kt_test");
   });
 
   it("falls back to a bearer token when the session is invalid", async () => {

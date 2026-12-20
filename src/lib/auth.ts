@@ -199,6 +199,12 @@ async function getSessionUser(token: string): Promise<User | null> {
   };
 }
 
+async function getSessionUserFromRequest(): Promise<User | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  return token ? getSessionUser(token) : null;
+}
+
 async function getBearerToken(): Promise<string | null> {
   const headerStore = await headers();
   const authorization = headerStore.get("authorization");
@@ -209,15 +215,18 @@ async function getBearerToken(): Promise<string | null> {
 
 export async function getCurrentUser(): Promise<User | null> {
   await ensureInitialAdmin();
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (sessionToken) {
-    const user = await getSessionUser(sessionToken);
-    if (user) return user;
-  }
+  const sessionUser = await getSessionUserFromRequest();
+  if (sessionUser) return sessionUser;
 
   const bearerToken = await getBearerToken();
   return bearerToken ? authenticateApiKey(bearerToken) : null;
+}
+
+export async function requireSessionUser(): Promise<User> {
+  await ensureInitialAdmin();
+  const user = await getSessionUserFromRequest();
+  if (!user) throw new AuthError("Authentication required", 401);
+  return user;
 }
 
 export async function requireUser(): Promise<User> {

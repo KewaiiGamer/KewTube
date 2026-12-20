@@ -67,6 +67,7 @@ export function ApiKeyManager({ initialKeys }: { initialKeys: ApiKeyListItem[] }
   }
 
   async function revokeKey(key: ApiKeyListItem): Promise<void> {
+    if (!window.confirm(`Revoke ${key.name}? Apps using it will stop working.`)) return;
     setSubmitting(true);
     setNotice(null);
     try {

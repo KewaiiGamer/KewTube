@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/lib/auth", () => ({ requireUser: vi.fn() }));
+vi.mock("../src/lib/auth", () => ({ requireSessionUser: vi.fn(), requireUser: vi.fn() }));
 vi.mock("../src/lib/api-keys", () => ({
   createApiKey: vi.fn(),
   listApiKeys: vi.fn(),
   revokeApiKey: vi.fn(),
 }));
 
-import { requireUser } from "../src/lib/auth";
+import { requireSessionUser, requireUser } from "../src/lib/auth";
 import { createApiKey, listApiKeys, revokeApiKey } from "../src/lib/api-keys";
 import { GET as listKeys, POST as createKey } from "../src/app/api/api-keys/route";
 import { DELETE as revokeKey } from "../src/app/api/api-keys/[id]/route";
 
+const requireSessionUserMock = vi.mocked(requireSessionUser);
 const requireUserMock = vi.mocked(requireUser);
 const createApiKeyMock = vi.mocked(createApiKey);
 const listApiKeysMock = vi.mocked(listApiKeys);
@@ -38,18 +39,28 @@ function context(id: string): { params: Promise<{ id: string }> } {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  requireUserMock.mockResolvedValue(member);
+  requireSessionUserMock.mockResolvedValue(member);
 });
 
 describe("API key routes", () => {
-  it("returns 401 when authentication fails", async () => {
-    requireUserMock.mockRejectedValueOnce(Object.assign(new Error("Authentication required"), {
+  it("rejects every key-management route without a session", async () => {
+    requireSessionUserMock.mockRejectedValue(Object.assign(new Error("Authentication required"), {
       name: "AuthError",
       status: 401,
     }));
-    const response = await listKeys();
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "Authentication required" });
+    const responses = await Promise.all([
+      listKeys(),
+      createKey(postJson({ name: "Automation" })),
+      revokeKey(new Request("http://localhost/api/api-keys/4", { method: "DELETE" }), context("4")),
+    ]);
+
+    for (const response of responses) {
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "Authentication required" });
+    }
+    expect(requireUserMock).not.toHaveBeenCalled();
+    expect(createApiKeyMock).not.toHaveBeenCalled();
+    expect(revokeApiKeyMock).not.toHaveBeenCalled();
   });
 
   it("creates a key for the authenticated user and returns its token once", async () => {

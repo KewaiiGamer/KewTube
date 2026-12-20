@@ -4,21 +4,21 @@ import {
   ApiValidationError,
   readJsonObject,
   requiredString,
-  withMemberAccess,
+  withSessionAccess,
 } from "../../../lib/api";
 import { createApiKey, listApiKeys } from "../../../lib/api-keys";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(): Promise<Response> {
-  return withMemberAccess(async (user) => {
+  return withSessionAccess(async (user) => {
     const apiKeys = await listApiKeys(user.id);
     return NextResponse.json({ apiKeys }, { headers: NO_STORE });
   });
 }
 
 export async function POST(request: Request): Promise<Response> {
-  return withMemberAccess(async (user) => {
+  return withSessionAccess(async (user) => {
     const body = await readJsonObject(request);
     const name = requiredString(body, "name");
     if (name.length > 80) {

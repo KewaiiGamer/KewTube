@@ -48,8 +48,8 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/api-routes.test.ts` | Route handlers for health, search, video import, refresh, and delete, channel import, and media streaming with `Range`, including `401`/`403` mapping |
 | `tests/api-keys.test.ts` | API-key hashing, ownership, authentication lookup, and the middleware bearer gate |
 | `tests/api-key-routes.test.ts` | API-key route authentication, creation, listing, validation, and revocation |
-| `tests/auth-api-keys.test.ts` | Session precedence and bearer-token fallback |
-| `tests/job-routes.test.ts` | Backup-job status and error polling |
+| `tests/auth-api-keys.test.ts` | Session precedence, bearer fallback, session-only management, and admin-route authorization |
+| `tests/job-routes.test.ts` | Backup-job status, error lookup, and authentication |
 | `tests/yt-dlp-progress.test.ts` | Parsing `yt-dlp` progress lines |
 
 - **No real services.** Tests never call YouTube, an OAuth provider, FilePot, or PostgreSQL. The

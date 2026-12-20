@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { ApiValidationError, withMemberAccess } from "../../../../lib/api";
+import { ApiValidationError, withSessionAccess } from "../../../../lib/api";
 import { revokeApiKey } from "../../../../lib/api-keys";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function DELETE(_request: Request, context: RouteContext): Promise<Response> {
-  return withMemberAccess(async (user) => {
+  return withSessionAccess(async (user) => {
     const rawId = (await context.params).id;
     const id = Number(rawId);
     if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(id) || id < 1) {

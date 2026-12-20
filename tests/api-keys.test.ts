@@ -76,13 +76,14 @@ describe("API key service", () => {
     expect(await revokeApiKey(4, 8)).toBe(false);
   });
 
-  it("authenticates an active token and updates its last-used timestamp", async () => {
+  it("authenticates an active token and throttles last-used updates", async () => {
     queryMock.mockResolvedValue([userRow]);
     const user = await authenticateApiKey("kt_secret");
 
     expect(user).toMatchObject({ id: 7, email: "member@example.com", role: "member" });
     const [sql, params] = queryMock.mock.calls[0];
     expect(sql).toContain("UPDATE api_keys SET last_used_at = NOW()");
+    expect(sql).toContain("INTERVAL '1 minute'");
     expect(sql).toContain("revoked_at IS NULL");
     expect(params?.[0]).toMatch(/^[a-f0-9]{64}$/);
   });

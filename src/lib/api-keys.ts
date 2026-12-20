@@ -68,16 +68,27 @@ export async function revokeApiKey(id: number, userId: number): Promise<boolean>
   return rows.length > 0;
 }
 
-/** Authenticate a bearer token and record its most recent use. */
+/** Authenticate a bearer token and refresh a stale last-used timestamp. */
 export async function authenticateApiKey(token: string): Promise<User | null> {
   const rows = await query<UserRow>(
     `WITH matched AS (
-       UPDATE api_keys SET last_used_at = NOW()
+       SELECT id, user_id FROM api_keys
        WHERE token_hash = $1 AND revoked_at IS NULL
-       RETURNING user_id
+     ),
+     updated AS (
+       UPDATE api_keys SET last_used_at = NOW()
+       FROM matched
+       WHERE api_keys.id = matched.id
+         AND (
+           api_keys.last_used_at IS NULL
+           OR api_keys.last_used_at < NOW() - INTERVAL '1 minute'
+         )
+       RETURNING api_keys.user_id
      )
      SELECT u.id, u.email, u.password_hash, u.role, u.created_at, u.updated_at
      FROM matched
+     -- The left join keeps authentication independent of the throttled write.
+     LEFT JOIN updated ON updated.user_id = matched.user_id
      JOIN users u ON u.id = matched.user_id
      LIMIT 1`,
     [hashToken(token)],

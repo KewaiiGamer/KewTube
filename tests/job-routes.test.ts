@@ -26,7 +26,7 @@ function context(id: string): { params: Promise<{ id: string }> } {
 }
 
 describe("backup job routes", () => {
-  it("returns job status and errors for polling", async () => {
+  it("returns job status and errors", async () => {
     getBackupJobMock.mockResolvedValue({
       id: 12,
       status: "partial",
@@ -38,6 +38,17 @@ describe("backup job routes", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toMatchObject({ id: 12, status: "partial", error: "Comment page failed" });
     expect(getBackupJobMock).toHaveBeenCalledWith(12);
+  });
+
+  it("returns 401 without authentication", async () => {
+    requireUserMock.mockRejectedValueOnce(Object.assign(new Error("Authentication required"), {
+      name: "AuthError",
+      status: 401,
+    }));
+    const response = await getJob(new Request("http://localhost/api/jobs/12"), context("12"));
+
+    expect(response.status).toBe(401);
+    expect(getBackupJobMock).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a missing job and 400 for an invalid id", async () => {
