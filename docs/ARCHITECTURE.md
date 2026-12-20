@@ -9,14 +9,14 @@ flowchart TB
   B["Browser: pages and client components"] -->|"HTML, server actions, fetch /api/*"| entry
   subgraph entry["Entry points"]
     direction LR
-    MW["src/middleware.ts session-cookie gate"] ~~~ P["src/app/**/page.tsx"] ~~~ R["src/app/api/**/route.ts"] ~~~ A["src/components/actions.ts"]
+    MW["src/proxy.ts session-cookie gate"] ~~~ P["src/app/**/page.tsx"] ~~~ R["src/app/api/**/route.ts"] ~~~ A["src/components/actions.ts"]
   end
   subgraph read["Read models"]
     SC["src/components/server-content.ts, view-models.ts"]
   end
   subgraph services["Services in src/lib/"]
     direction LR
-    AU["auth.ts, users.ts, oauth-routes.ts, oauth-settings.ts"] ~~~ BK["backups.ts"] ~~~ YT["youtube.ts, url.ts"] ~~~ ME["media.ts, yt-dlp-progress.ts"] ~~~ ST["settings.ts"]
+    AU["auth.ts, page-auth.ts, users.ts, oauth-routes.ts, oauth-settings.ts"] ~~~ BK["backups.ts"] ~~~ YT["youtube.ts, url.ts"] ~~~ ME["media.ts, yt-dlp-progress.ts"] ~~~ ST["settings.ts"]
   end
   DB["src/lib/db.ts pool, schema, transactions"]
   entry --> read --> DB
@@ -34,17 +34,19 @@ flowchart TB
 | --- | --- | --- |
 | Pages | `src/app/**/page.tsx`, `src/app/layout.tsx` | Server-rendered pages ([table below](#pages)). The root layout loads the current user and wraps every page in the app shell. Every page is `force-dynamic` |
 | App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, admin, account), the guide (Home, Library, Downloads, Search, and Admin for admins), and the mobile navigation |
-| Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one revalidates `/` and `/library` |
+| Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one validates the session first and revalidates `/` and `/library` afterwards |
 | Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels, saved comments, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
 | Client components | `src/components/*.tsx` with `"use client"` | Login, registration, admin forms, the video player, media progress, and the downloads list. They call only KewTube's own `/api/*` routes or server actions |
-| Middleware | `src/middleware.ts` | Lets public paths through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
+| Proxy | `src/proxy.ts` | The Next.js proxy (formerly middleware), on the Node runtime. Lets public paths through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
 | Startup | `src/instrumentation.ts` | On the Node runtime, with `DATABASE_URL` set, runs `ensureDatabase()` once. A failure is logged (`KewTube database initialization failed`) and does not stop the server |
 | API helpers | `src/lib/api.ts` | `withMemberAccess` (session check plus error mapping), `withApiErrors`, JSON body readers, and `backupResultResponse`. Errors map to statuses: `AuthError` to `401`/`403`, validation and URL errors to `400`, YouTube `400`/`404` passed through, anything else to `500`, always as `{ "error": "…" }` |
 | Database | `src/lib/db.ts` | One `pg` pool (10 connections). An idempotent schema, additive `ADD COLUMN IF NOT EXISTS` migrations, and indexes. Upserts the initial admin. Exposes `query` and `withTransaction` |
 | Sessions and sign-in | `src/lib/auth.ts` | Session creation and lookup, cookie flags, `requireUser`, `requireAdmin`, password sign-in, OAuth authorization URLs, code exchange, and profile normalization |
+| Page session checks | `src/lib/page-auth.ts` | `requirePageUser` and `requirePageAdmin`: validate the session before a page reads data, redirecting to `/login?next=…` or `/?error=admin_required` |
+| Password policy | `src/lib/password-policy.ts` | The minimum password length and the check that refuses a weak `ADMIN_PASSWORD` |
 | Users | `src/lib/users.ts` | bcrypt hashing (cost 12), user creation, role changes (the last admin cannot be demoted), initial admin seed, and OAuth identity linking |
 | OAuth flow | `src/lib/oauth-routes.ts` | Start and callback handlers: the state and return-path cookies, and redirects with error codes |
-| OAuth settings | `src/lib/oauth-settings.ts` | Provider configuration from `app_settings` (`oauth:<provider>`) or the environment, and the browser-safe status |
+| OAuth settings | `src/lib/oauth-settings.ts` | Provider configuration from `app_settings` (`oauth:<provider>`) or the environment, the redirect URI resolved from `APP_URL` when none is set explicitly, and the browser-safe status |
 | FilePot settings | `src/lib/settings.ts` | S3 settings from `app_settings` (`filepot_s3`) merged over the environment defaults, validation, and the browser-safe status |
 | YouTube client | `src/lib/youtube.ts` | Data API v3 requests (API key and/or owner OAuth token), pagination with a repeated-token guard, batching (50 IDs), normalization, channel resolution (IDs, handles, usernames, custom `/c/` names), comment threads with full replies, search with hydration, and social links from the public channel page |
 | URL parsing | `src/lib/url.ts` | Parses video URLs (watch, `youtu.be`, Shorts, embed, live) and channel URLs (ID, handle, `/user/`, `/c/`) without a network request |
@@ -61,7 +63,7 @@ flowchart TB
 | OAuth token and profile requests | `src/lib/auth.ts` |
 | S3 (FilePot) | `src/lib/media.ts` |
 | Spawning processes | `src/lib/media.ts` (`yt-dlp`) |
-| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `media.ts`, `youtube.ts`, `backups.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
+| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `media.ts`, `youtube.ts`, `backups.ts`, `page-auth.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
 | Business rules | Services, not routes. A route parses the request, calls a service, and shapes the response |
 
 These rules are checked in review. No lint rule enforces them yet.
@@ -106,19 +108,32 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 
 ## Authentication and sessions
 
-- **Gate.** The middleware treats `/login`, `/register`, `/api/health`, and `/api/auth/*` as public.
-  Every other path needs a `kewtube_session` cookie. The middleware checks only that the cookie is
-  present. API routes then validate the session against the database (`requireUser`,
-  `requireAdmin`), and so does `/admin`, which redirects a signed-out user to `/login?next=%2Fadmin`
-  and a member to `/?error=admin_required`. The other pages rely on the middleware check.
+- **Optimistic gate.** The proxy treats `/login`, `/register`, `/api/health`, and `/api/auth/*` as
+  public. Every other path needs a `kewtube_session` cookie. The proxy checks only that the cookie is
+  present, so a signed-out visitor is redirected before any page work starts. It is not the
+  authorization boundary.
+- **Session checks.** Code that reads or changes data validates the session against the database
+  first:
+  - every protected page calls `requirePageUser`, and `/admin` calls `requirePageAdmin`
+    (`src/lib/page-auth.ts`);
+  - the server actions call `requireUser`;
+  - member API routes use `withMemberAccess`, and admin routes call `requireAdmin`.
+
+  An invalid or expired cookie therefore gets `401` from the API, an error state from a server
+  action, and a redirect to `/login?next=…` from a page. A member who opens `/admin` is sent to
+  `/?error=admin_required`. Because the root `loading.tsx` streams the page shell first, a page
+  redirect after a forged cookie arrives as a `200` response that contains only the shell and a
+  client-side redirect. The page itself reads no data.
 - **Sessions.** A session is a random 32-byte token stored in `sessions` that expires after 30 days.
-  The cookie is HTTP-only and `SameSite=Lax`. It is `Secure` when `COOKIE_SECURE=true`. When
-  `COOKIE_SECURE` is unset, it is `Secure` when `APP_URL` starts with `https:`, or, with no
-  `APP_URL`, in production. Signing out deletes the row. Expired rows are not purged automatically
+  The cookie is HTTP-only and `SameSite=Lax`. `COOKIE_SECURE=true` or `false` decides the `Secure`
+  flag. When `COOKIE_SECURE` is empty, the cookie is `Secure` when `APP_URL` starts with `https:`,
+  or, with no `APP_URL`, in production. Signing in, OAuth callbacks, and signing out all use this
+  rule. Signing out deletes the row. Expired rows are not purged automatically
   ([OPERATIONS.md](OPERATIONS.md#accounts)).
 - **Passwords.** Passwords are stored as bcrypt hashes with cost 12. Users who sign in only through
   OAuth have no password hash.
-- **Registration.** `/register` creates a `member` and signs them in. There is no setting that turns
+- **Registration.** `/register` creates a `member` with a password of at least 8 characters
+  (`MIN_PASSWORD_LENGTH`) and signs them in. There is no setting that turns
   registration off ([OPERATIONS.md](OPERATIONS.md#registration)).
 - **OAuth.** The start route sets two cookies that expire after 10 minutes,
   `kewtube_oauth_state_<provider>` and `kewtube_oauth_next_<provider>`, then redirects to the
@@ -189,9 +204,10 @@ returns only after the upload finishes, except in the watch-page case below.
 1. The status becomes `pending` (0 %, "Waiting to download").
 2. If FilePot is not configured (endpoint, bucket, access key, or secret key missing), the status
    becomes `not_configured` and the download stops. Metadata and comments are unaffected.
-3. The status becomes `downloading` (0 %, "Starting download"), and a temporary directory
-   `kewtube-media-XXXXXX` is created under the OS temporary directory (`TMPDIR`; `/data/tmp` in
-   Docker).
+3. The status becomes `downloading` (0 %, "Starting download"), and a working directory
+   `kewtube-media-XXXXXX` is created under `MEDIA_DOWNLOAD_DIR` (`/data/media` in Docker), or under
+   the OS temporary directory when that variable is unset. If the directory cannot be created, the
+   download fails like any other error.
 4. The server runs `yt-dlp --no-playlist --newline --no-part --merge-output-format mp4 --output
    <dir>/<id>.%(ext)s https://www.youtube.com/watch?v=<id>`. FFmpeg merges separate video and audio
    streams. `parseYtDlpProgress` parses every `[download] NN.N%` line from stdout or stderr. The
@@ -255,7 +271,7 @@ identities.
 
 ```
 src/
-  middleware.ts            session-cookie gate and public paths
+  proxy.ts                 session-cookie gate and public paths (optimistic)
   instrumentation.ts       schema initialization at server start
   app/
     layout.tsx             root layout: current user and app shell
@@ -285,6 +301,8 @@ src/
     db.ts                  pool, schema, migrations, initial admin, query, withTransaction
     api.ts                 route helpers and error mapping
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
+    page-auth.ts           session checks for pages
+    password-policy.ts     minimum password length, initial admin password check
     oauth-routes.ts        OAuth start and callback
     oauth-settings.ts      OAuth provider configuration
     settings.ts            FilePot configuration
@@ -293,7 +311,7 @@ src/
     media.ts               yt-dlp download, FilePot upload, streaming, deletion
     yt-dlp-progress.ts     progress line parser
     types.ts               shared types
-tests/                     Vitest: api-routes, backups (YouTube helpers), url, yt-dlp-progress
+tests/                     Vitest: routes, session checks, configuration, OAuth settings, media, YouTube helpers, URLs
 docs/                      this documentation; superpowers/ holds the approved design and plan
 Dockerfile                 multi-stage build: npm ci, next build, runtime with yt-dlp and FFmpeg
 docker-compose.yml         app + PostgreSQL with named volumes and health checks

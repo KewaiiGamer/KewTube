@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DownloadsList } from "@/components/downloads-list";
 import { EmptyState } from "@/components/empty-state";
 import { listMediaDownloads } from "@/components/server-content";
+import { requirePageUser } from "@/lib/page-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Downloads" };
@@ -12,6 +13,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default async function DownloadsPage() {
+  await requirePageUser("/downloads");
   let downloads: Awaited<ReturnType<typeof listMediaDownloads>> = [];
   let error: string | null = null;
   try {

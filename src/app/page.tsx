@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { listSavedVideos } from "@/components/server-content";
 import { VideoGrid } from "@/components/video-grid";
+import { requirePageUser } from "@/lib/page-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Home" };
@@ -12,6 +13,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default async function HomePage() {
+  await requirePageUser("/");
   let videos: Awaited<ReturnType<typeof listSavedVideos>> = [];
   let error: string | null = null;
   try {

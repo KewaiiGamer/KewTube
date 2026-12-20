@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/empty-state";
 import { formatCount } from "@/components/format";
 import { listSavedChannels, listSavedVideos } from "@/components/server-content";
 import { VideoGrid } from "@/components/video-grid";
+import { requirePageUser } from "@/lib/page-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Library" };
@@ -14,6 +15,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default async function LibraryPage() {
+  await requirePageUser("/library");
   const [videoResult, channelResult] = await Promise.allSettled([
     listSavedVideos({ limit: 100 }),
     listSavedChannels(24),

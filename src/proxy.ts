@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Keep this constant local so middleware does not pull the PostgreSQL/auth
-// dependency graph into its runtime. Route handlers still perform the full
-// database-backed authentication and role checks.
+// The proxy is an optimistic gate: it only checks that a session cookie is
+// present, so a signed-out visitor is redirected before any page work starts.
+// It is not the authorization boundary. Pages call requirePageUser, server
+// actions and API routes call requireUser or requireAdmin, and those validate
+// the session against PostgreSQL. Keep this constant local so the proxy does
+// not pull the PostgreSQL/auth dependency graph into every request.
 const SESSION_COOKIE_NAME = "kewtube_session";
 
 function isPublicPath(pathname: string): boolean {
@@ -14,7 +17,7 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-export function middleware(request: NextRequest): NextResponse {
+export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
   if (isPublicPath(pathname) || request.cookies.has(SESSION_COOKIE_NAME)) {
     return NextResponse.next();

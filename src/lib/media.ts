@@ -23,6 +23,7 @@ import { parseYtDlpProgress } from "./yt-dlp-progress";
 export interface DownloadVideoMediaOptions {
   settings?: FilePotSettings;
   s3Client?: S3Client;
+  /** Use this directory as is (created if missing, kept afterwards). */
   downloadDirectory?: string;
   ytDlpPath?: string;
   /** Inject a downloader in tests without changing the production yt-dlp path. */
@@ -37,6 +38,27 @@ export interface FilePotConnectionResult {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Parent of the per-download working directories: MEDIA_DOWNLOAD_DIR when set
+ * (Docker uses /data/media on the app_data volume), otherwise the OS temporary
+ * directory. Each download gets its own kewtube-media-* directory inside it.
+ */
+export function mediaDownloadRoot(): string {
+  return process.env.MEDIA_DOWNLOAD_DIR?.trim() || tmpdir();
+}
+
+async function createDownloadDirectory(
+  options: DownloadVideoMediaOptions,
+): Promise<{ directory: string; temporary: boolean }> {
+  if (options.downloadDirectory) {
+    await mkdir(options.downloadDirectory, { recursive: true });
+    return { directory: options.downloadDirectory, temporary: false };
+  }
+  const root = mediaDownloadRoot();
+  await mkdir(root, { recursive: true });
+  return { directory: await mkdtemp(join(root, "kewtube-media-")), temporary: true };
 }
 
 export function createFilePotS3Client(settings: FilePotSettings): S3Client {
@@ -229,13 +251,13 @@ export async function downloadVideoMedia(
   }
 
   await recordMediaStatus(videoId, "downloading");
-  const directory = options.downloadDirectory
-    ? options.downloadDirectory
-    : await mkdtemp(join(tmpdir(), "kewtube-media-"));
-  const temporaryDirectory = options.downloadDirectory ? null : directory;
-  if (options.downloadDirectory) await mkdir(directory, { recursive: true });
+  let temporaryDirectory: string | null = null;
   let objectKey: string | null = null;
   try {
+    // Inside the try, so an unusable MEDIA_DOWNLOAD_DIR is recorded as a failed
+    // download instead of leaving the video stuck in "downloading".
+    const { directory, temporary } = await createDownloadDirectory(options);
+    if (temporary) temporaryDirectory = directory;
     const filePath = options.downloader
       ? await options.downloader(videoId, directory)
       : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp", async (percent, detail) => {
@@ -276,6 +298,7 @@ export async function downloadVideoMedia(
       error: message,
     };
   } finally {
+    // Best-effort cleanup: a leftover directory must not turn a finished download into a failure.
     if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true }).catch(() => undefined);
   }
 }

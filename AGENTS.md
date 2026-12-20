@@ -29,10 +29,10 @@ practices" that these sources do not ask for.
 
 | Path | What | Rules |
 | --- | --- | --- |
-| `src/app/` | Next.js App Router pages (`**/page.tsx`), the root layout, and API route handlers (`api/**/route.ts`) | A route validates input, calls a service function, and shapes the response. See the route and page tables in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#api-routes) |
-| `src/components/` | React UI (app shell, cards, player, forms, admin panels), server actions (`actions.ts`), and server read models (`server-content.ts`, `view-models.ts`) | Client components (`"use client"`) call only KewTube's own `/api/*` routes or server actions, and import only types from `src/lib/` |
+| `src/app/` | Next.js App Router pages (`**/page.tsx`), the root layout, and API route handlers (`api/**/route.ts`) | A route validates input, calls a service function, and shapes the response. A protected page calls `requirePageUser` or `requirePageAdmin` before it reads data. See the route and page tables in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#api-routes) |
+| `src/components/` | React UI (app shell, cards, player, forms, admin panels), server actions (`actions.ts`), and server read models (`server-content.ts`, `view-models.ts`) | Every server action validates the session first. Client components (`"use client"`) call only KewTube's own `/api/*` routes or server actions, and import only types from `src/lib/` |
 | `src/lib/` | Server services: PostgreSQL (`db.ts`), sessions and users, OAuth, the YouTube client, backups, FilePot settings, and media | Services own synchronization and persistence. Modules that read secrets import `server-only` |
-| `src/middleware.ts` | Sends requests without a session cookie to `/login` (or `401` for `/api/*`) | Keep it free of database and auth imports |
+| `src/proxy.ts` | The Next.js proxy: sends requests without a session cookie to `/login` (or `401` for `/api/*`) | An optimistic check only, never the authorization boundary. Keep it free of database and auth imports |
 | `src/instrumentation.ts` | Creates the schema and seeds the initial admin when the Node server starts | |
 | `tests/` | Vitest unit and route tests (`*.test.ts`) | Every behavior change has a test that fails without it |
 | `docs/` | Reference and team docs, one topic per file. `docs/superpowers/` holds the approved design and plan | Part of every change (section 5) |
@@ -59,6 +59,10 @@ practices" that these sources do not ask for.
   (for example, removing a temporary download directory).
 - **Keep partial results.** A failure in one video, comment page, or media download is reported as an
   issue in the backup result. Records that succeeded stay saved.
+- **Validate the session where the data is read.** The proxy only checks that a session cookie
+  exists. Pages call `requirePageUser` or `requirePageAdmin` (`src/lib/page-auth.ts`), server actions
+  and member API routes call `requireUser`, and admin routes call `requireAdmin`, before any data
+  access.
 - **Secrets stay on the server.** `YOUTUBE_API_KEY`, `YOUTUBE_OAUTH_ACCESS_TOKEN`, OAuth client
   secrets, FilePot keys, database credentials, password hashes, and session tokens never appear in a
   client component, an API response, or a log line. Status endpoints report only whether a secret

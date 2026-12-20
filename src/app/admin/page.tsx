@@ -1,27 +1,15 @@
-import { redirect } from "next/navigation";
-
 import { AdminSettings } from "@/components/admin-settings";
 import { OAuthSettings } from "@/components/oauth-settings";
 import { UserManagement } from "@/components/user-management";
-import { AuthError, requireAdmin } from "@/lib/auth";
 import { getOAuthSettingsStatus } from "@/lib/oauth-settings";
+import { requirePageAdmin } from "@/lib/page-auth";
 import { getFilePotSettingsStatus } from "@/lib/settings";
-import type { User } from "@/lib/types";
 import { listUsers } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  let user: User;
-  try {
-    user = await requireAdmin();
-  } catch (error) {
-    if (error instanceof AuthError) {
-      if (error.status === 401) redirect("/login?next=%2Fadmin");
-      redirect("/?error=admin_required");
-    }
-    throw error;
-  }
+  const user = await requirePageAdmin("/admin");
 
   const [settings, users, oauthSettings] = await Promise.all([
     getFilePotSettingsStatus(),

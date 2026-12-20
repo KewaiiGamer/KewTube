@@ -39,6 +39,6 @@ export async function PUT(request: NextRequest): Promise<Response> {
       input[field] = value;
     }
     const config = await saveOAuthSettings(provider, input);
-    return NextResponse.json(toOAuthSettingsStatus(config));
+    return NextResponse.json(toOAuthSettingsStatus(provider, config));
   });
 }

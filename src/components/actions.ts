@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { AuthError, requireUser } from "@/lib/auth";
 import {
   importChannelBackup,
   importVideoBackup,
@@ -10,6 +11,25 @@ import {
 } from "@/lib/backups";
 import { parseYouTubeUrl } from "@/lib/url";
 import type { ActionState } from "./action-types";
+
+const SESSION_EXPIRED: ActionState = {
+  status: "error",
+  message: "Your session has expired. Sign in again to continue.",
+};
+
+/**
+ * Server actions can be posted from any page, and the proxy only checks that a
+ * session cookie exists, so every action validates the session itself.
+ */
+async function hasValidSession(): Promise<boolean> {
+  try {
+    await requireUser();
+    return true;
+  } catch (error) {
+    if (error instanceof AuthError) return false;
+    throw error;
+  }
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -31,6 +51,7 @@ export async function importUrlAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  if (!(await hasValidSession())) return SESSION_EXPIRED;
   const input = stringField(formData, "url");
   if (!input) return { status: "error", message: "Paste a YouTube URL to import." };
 
@@ -71,6 +92,7 @@ export async function saveVideoAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  if (!(await hasValidSession())) return SESSION_EXPIRED;
   const videoId = stringField(formData, "videoId");
   const returnTo = stringField(formData, "returnTo");
   if (!videoId) return { status: "error", message: "A video ID is required." };
@@ -98,6 +120,7 @@ export async function syncChannelAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  if (!(await hasValidSession())) return SESSION_EXPIRED;
   const channelId = stringField(formData, "channelId");
   const returnTo = stringField(formData, "returnTo");
   if (!channelId) return { status: "error", message: "A channel ID is required." };

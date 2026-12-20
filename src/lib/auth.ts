@@ -46,11 +46,15 @@ const SCOPES: Record<OAuthProvider, string> = {
   github: "read:user user:email",
 };
 
+/**
+ * COOKIE_SECURE=true or false overrides the automatic choice. Compose passes
+ * the variable as an empty string when it is unset, so empty means automatic:
+ * Secure for an https APP_URL, otherwise Secure only in production.
+ */
 export function shouldUseSecureCookies(): boolean {
-  if (process.env.COOKIE_SECURE !== undefined) {
-    return process.env.COOKIE_SECURE === "true";
-  }
-  const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  const override = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (override) return override === "true";
+  const appUrl = process.env.APP_URL?.trim();
   if (appUrl) {
     try {
       return new URL(appUrl).protocol === "https:";

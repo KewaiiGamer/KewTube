@@ -19,7 +19,7 @@ KewTube is a self-hosted YouTube backup viewer built with Next.js, PostgreSQL, y
    cp .env.example .env
    ```
 
-2. Edit `.env`. At minimum, set `YOUTUBE_API_KEY`, choose a strong `ADMIN_PASSWORD`, and update `DATABASE_URL` if your local database differs from the example. The initial administrator is seeded during the first database initialization; changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` later does not replace an existing password hash.
+2. Edit `.env`. At minimum, set `YOUTUBE_API_KEY`, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD` (at least 8 characters), and update `DATABASE_URL` if your local database differs from the example. There is no default administrator: the account is seeded at startup only when both values are set, and changing `ADMIN_PASSWORD` later does not replace an existing password hash.
 
 3. Install dependencies and start the development server:
 
@@ -39,19 +39,21 @@ For media downloads, install `yt-dlp` (for example, `python3 -m pip install --us
 | Setting | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection used by local development. Compose derives its app connection from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and credentials for the Compose PostgreSQL service. Change the default password before a public deployment. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and credentials for the Compose PostgreSQL service. Empty values fall back to `kewtube`, `postgres`, and `postgres`; set a strong password before the first start. |
 | `YOUTUBE_API_KEY` | Server-side YouTube Data API v3 key. Enable the API and monitor quota in Google Cloud. |
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | Optional owner OAuth access token for owner-only YouTube fields such as dislike counts. Public API-key responses keep hidden dislikes as `null`. |
-| `APP_URL` | Public application URL used to derive OAuth callback URLs. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. |
+| `APP_URL` | Public application URL. OAuth callback URLs follow it, and an `https:` URL makes session cookies `Secure`. |
+| `COOKIE_SECURE` | Optional `true` or `false` override for the `Secure` cookie flag. Empty means automatic. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. Empty by default; nothing is seeded until both are set. The password needs at least 8 characters. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. Leave the redirect URI empty to follow `APP_URL`. |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | Optional Discord OAuth2 configuration. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` | Optional GitHub OAuth2 configuration. |
 | `FILEPOT_ENDPOINT`, `FILEPOT_BUCKET`, `FILEPOT_REGION`, `FILEPOT_ACCESS_KEY`, `FILEPOT_SECRET_KEY`, `FILEPOT_PATH_STYLE` | Optional environment defaults for FilePot S3 settings. |
+| `MEDIA_DOWNLOAD_DIR` | Directory for in-progress `yt-dlp` downloads. Defaults to the system temporary directory; Compose sets `/data/media`. |
 
-For each enabled OAuth provider, register the corresponding callback URL with the provider. The default callback path is `/api/auth/<provider>/callback`; set `APP_URL` and any provider-specific `*_REDIRECT_URI` values to match the public deployment URL.
+For each enabled OAuth provider, register the corresponding callback URL with the provider. By default it is `<APP_URL>/api/auth/<provider>/callback` and follows `APP_URL`; set a provider-specific `*_REDIRECT_URI` only when the callback must differ.
 
-OAuth providers can also be configured at `/admin`. Values saved in the admin dashboard take priority over environment variables. Public member registration is available at `/register`, and media download progress is available at `/downloads` and on each saved video's watch page.
+OAuth providers can also be configured at `/admin`. Values saved in the admin dashboard take priority over environment variables; leave the dashboard's redirect URI empty to keep following `APP_URL`. Public member registration is available at `/register`, and media download progress is available at `/downloads` and on each saved video's watch page.
 
 ### FilePot from the admin dashboard
 
@@ -67,7 +69,7 @@ When FilePot is not configured or a media operation fails, KewTube records the m
    cp .env.example .env
    ```
 
-   Set at least `YOUTUBE_API_KEY`, a strong `ADMIN_PASSWORD`, and a strong `POSTGRES_PASSWORD`. Set `APP_URL` to the public URL used for OAuth callbacks.
+   Set at least `YOUTUBE_API_KEY`, `ADMIN_EMAIL`, a strong `ADMIN_PASSWORD`, and a strong `POSTGRES_PASSWORD`. Set `APP_URL` to the public URL of the app.
 
 2. Build and start the app and PostgreSQL services:
 
@@ -85,9 +87,9 @@ When FilePot is not configured or a media operation fails, KewTube records the m
    docker compose down
    ```
 
-The named `app_data` volume persists the writable media/download directory at `/data`, and `postgres_data` persists PostgreSQL data. `docker compose down` does not delete these volumes. To deliberately remove both data volumes, use `docker compose down -v` and confirm that you no longer need the saved backups.
+The named `app_data` volume holds the in-progress download directory `/data/media`, and `postgres_data` persists PostgreSQL data. `docker compose down` does not delete these volumes. To deliberately remove both data volumes, use `docker compose down -v` and confirm that you no longer need the saved backups.
 
-To rebuild after application changes, run `docker compose up --build -d` again. For a production deployment, put the app behind HTTPS/reverse proxy as appropriate and update `APP_URL` and OAuth redirect URIs.
+To rebuild after application changes, run `docker compose up --build -d` again. For a production deployment, put the app behind an HTTPS reverse proxy, set `APP_URL` to the public `https://` URL, and register the new callback URLs with the OAuth providers.
 
 ## Backup and media behavior
 
