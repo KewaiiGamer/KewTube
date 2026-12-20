@@ -15,7 +15,8 @@
 - Use Next.js App Router and PostgreSQL; do not introduce Express or SQLite.
 - Reproduce YouTube's desktop design: 56px masthead, 240px/72px guide, responsive grids, watch and channel layouts, Roboto/Arial, YouTube colors.
 - Keep `YOUTUBE_API_KEY`, FilePot credentials, and password/session secrets server-side.
-- Require email/password authentication with `admin` and `member` roles; only admins can access user management and FilePot settings.
+- Require email/password or Google/Discord/GitHub OAuth2 authentication with `admin` and `member` roles; only admins can access user management and FilePot settings.
+- Synchronize video like/dislike counts and rich channel metadata; surface unsynced warnings and channel-wide video sync actions.
 - Store media in FilePot S3-compatible object storage, not Git or PostgreSQL.
 - Support URL imports, live YouTube search, saved-only home/recommendations, comments/replies, refresh/delete, partial-import status, and admin S3 configuration.
 - Deploy with `docker-compose.yml` and persistent PostgreSQL storage.
