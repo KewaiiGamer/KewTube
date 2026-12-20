@@ -21,7 +21,7 @@ export default async function ApiKeysPage() {
         <div>
           <p className="eyebrow">Developer access</p>
           <h1>API keys</h1>
-          <p>Use a key to sync backups, download media, and retrieve progress or errors from your own application.</p>
+          <p>Use a key to sync backups, download media, and retrieve media progress, finished backup-job status, and errors from your own application.</p>
         </div>
       </div>
       <ApiKeyManager initialKeys={initialKeys} />

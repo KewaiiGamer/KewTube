@@ -12,7 +12,8 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Import channels and videos by pasted URL and search for videos or channels through YouTube.
 - Persist channel and video metadata plus comment snapshots in PostgreSQL.
 - Download video media and store it in FilePot's S3-compatible object storage.
-- Allow members to create and revoke API keys for programmatic syncs, media downloads, and progress or error reporting.
+- Allow members to create and revoke API keys for programmatic syncs, media downloads, media progress,
+  and finished backup-job status/error reporting.
 - Synchronize video like/dislike counts and rich channel information including descriptions and social links. Show an unsynced-channel warning and provide channel-wide synchronization for all uploaded videos.
 - Provide a usable watch experience with locally stored media, an embedded YouTube fallback, and saved comments.
 - Deploy with `docker compose up` using separate app and PostgreSQL services and persistent volumes.
@@ -47,7 +48,10 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Use a responsive home grid with 16:9 thumbnails, 12px thumbnail radius, two-line titles, and compact metadata. Use a two-column watch layout with a roughly 400px recommendation rail, collapsing below 1000px. Channel pages use an inset rounded banner, large circular avatar, channel header, and scrollable tabs.
 - Support responsive guide collapse, horizontal chip/tab scrolling, stacked watch columns, and usable narrow-screen layouts without horizontal page overflow.
 - Add `/login`, `/register`, and `/api/auth/*` routes with bcrypt password hashes, database-backed sessions, public member registration, and Google/Discord/GitHub OAuth2 start/callback routes. Seed an initial admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
-- Add `/api-keys` for per-user key creation, one-time token display, listing, and revocation. Store only SHA-256 token hashes in PostgreSQL, accept bearer tokens on member APIs, and expose backup-job status and error lookup alongside the media progress endpoints.
+- Add `/api-keys` for per-user key creation, one-time token display, listing, and revocation. Store only
+  SHA-256 token hashes in PostgreSQL and accept bearer tokens on member APIs. Video and channel import
+  POSTs finish before returning a `jobId`; `/api/jobs/<id>` retrieves finished-job status and error,
+  while the media/download endpoints provide media progress polling.
 - Allow Google, Discord, and GitHub OAuth settings to be configured at `/admin`; saved admin values take priority over environment defaults.
 - Track `yt-dlp` download progress in PostgreSQL, display it on saved video pages, and provide a `/downloads` page listing all media downloads.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.

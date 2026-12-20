@@ -65,7 +65,9 @@
 
 **Interfaces:**
 - Consumes: backup service functions and media storage helpers.
-- Produces: JSON import/search/refresh/delete responses, media streaming responses, backup-job status and error lookup, and health status.
+- Produces: JSON import/search/refresh/delete responses, media streaming and progress responses,
+  finished backup-job status and error lookup, and health status. Video and channel import POSTs finish
+  before returning a `jobId`; media progress is polled through the media/download endpoints.
 
 - [ ] **Step 1:** Implement validated POST routes for video/channel URL imports and GET search with query/type parameters.
 - [ ] **Step 2:** Implement video GET/DELETE and refresh POST routes with proper 400/404/500 responses.
@@ -99,7 +101,7 @@
 - [ ] **Step 1:** Implement login/logout/session routes and middleware redirects for unauthenticated browser requests; protect admin APIs with `requireAdmin`.
 - [ ] **Step 2:** Build the login form and admin-only FilePot settings form for endpoint, bucket, region, access key, secret key, and path-style mode, including save/test status.
 - [ ] **Step 3:** Implement connection testing with S3 `HeadBucketCommand` and user management APIs/UI for creating and listing members with roles.
-- [ ] **Step 4:** Implement per-user API-key creation and revocation, bearer authentication, session-only key management, and backup-job status and error lookup with focused tests.
+- [ ] **Step 4:** Implement per-user API-key creation and revocation, bearer authentication, session-only key management, and finished backup-job status and error lookup with focused tests.
 - [ ] **Step 5:** Run type/build checks; expected PASS.
 
 ## Task 6: Containerization, documentation, and publication

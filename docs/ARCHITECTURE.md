@@ -89,6 +89,10 @@ These rules are checked in review. No lint rule enforces them yet.
 
 Every route answers JSON. Errors are `{ "error": "…" }`.
 
+`POST /api/videos` and `POST /api/channels` finish the backup before returning a result with `jobId`.
+`GET /api/jobs/<id>` retrieves the finished job's status and error. Media progress is polled through
+`GET /api/videos/<id>/media` and `GET /api/downloads`, not the job endpoint.
+
 | Route | Methods | Access | Does |
 | --- | --- | --- | --- |
 | `/api/health` | GET | public | `{ "status": "ok" }`. Liveness only; it does not query the database |
@@ -107,7 +111,7 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 | `/api/downloads` | GET | member | `{ downloads }`: the same list as `/downloads` |
 | `/api/api-keys` | GET, POST | session cookie | GET lists the current user's active keys without token hashes. POST `{ name }` creates a key and returns it with its raw `token` once; `201` on success, `400` for invalid input. Bearer-only requests return `401` |
 | `/api/api-keys/<id>` | DELETE | session cookie | Revokes one of the current user's keys. Returns `200`, `404` when not found or owned by another user, `400` for an invalid ID, and `401` for bearer-only requests |
-| `/api/jobs/<id>` | GET | member | Returns a backup job's status, error, and timestamps for status and error lookup; `404` when missing and `400` for an invalid ID |
+| `/api/jobs/<id>` | GET | member | Returns a backup job's status, error, and timestamps for finished-job lookup; media progress is polled through the media/download endpoints; `404` when missing and `400` for an invalid ID |
 | `/api/admin/settings` | GET, PUT, POST | admin | FilePot status (without the secret), save, and connection test. POST runs `HeadBucket` with the submitted values merged over the saved ones, without saving |
 | `/api/admin/oauth` | GET, PUT | admin | Status of the three providers (without the secret), and save one provider: `{ provider, clientId?, clientSecret?, redirectUri? }` |
 | `/api/admin/users` | GET, POST, PATCH | admin | List users. Create one (`{ email, password, role = "member" }`, `409` on a duplicate). Change a role (`{ id, role }`; demoting the last admin returns `400`) |

@@ -150,6 +150,10 @@ its SHA-256 hash, a display prefix, the owning user, and lifecycle timestamps. S
 revoked when that user is deleted. The `/api-keys` page and `/api/api-keys` management routes require
 a session cookie, so a bearer key cannot manage other keys.
 
+`POST /api/videos` and `POST /api/channels` finish their backups before returning a `jobId`.
+`GET /api/jobs/<id>` retrieves the finished job's status and error; media progress is polled through
+`GET /api/videos/<id>/media` and `GET /api/downloads`.
+
 ## Where data is stored
 
 | Data | Stored in |

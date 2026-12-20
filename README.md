@@ -63,8 +63,9 @@ member API routes as `Authorization: Bearer <key>`. API keys act as the owning u
 permissions and saved data as a signed-in session. The `/api-keys` page and `/api/api-keys` management routes
 require the session cookie; a bearer key cannot create, list, or revoke keys.
 
-For example, request a video sync and media download. The response includes a `jobId` for retrieving
-the finished job's status and error; media progress can be polled separately:
+For example, request a video sync and media download. `POST /api/videos` finishes the backup before
+returning a `jobId`. `GET /api/jobs/<id>` retrieves that finished job's status and error; media
+progress is polled separately through the media/download endpoints:
 
 ```sh
 curl -H "Authorization: Bearer YOUR_API_KEY" \
@@ -77,8 +78,9 @@ curl -H "Authorization: Bearer YOUR_API_KEY" http://localhost:3000/api/videos/VI
 ```
 
 Channel syncs use `POST /api/channels` with `url` or `channelId`; set `downloadMedia` to `true` to
-download channel videos. `GET /api/downloads` lists media progress and errors, while video responses
-include sync and media errors. Backup results include an `errors` array and a `jobId`.
+download channel videos. `POST /api/channels` also finishes the backup before returning a `jobId`.
+`GET /api/downloads` lists media progress and errors, while video responses include sync and media
+errors. Backup results include an `errors` array and a `jobId`.
 
 ### FilePot from the admin dashboard
 
