@@ -102,6 +102,9 @@ practices" that these sources do not ask for.
 - API keys: Members can create and revoke per-user bearer tokens at `/api-keys`. Raw tokens are
   shown once; only SHA-256 hashes are stored. API keys authenticate as the owning user and inherit
   their role. Key management requires a session cookie; bearer keys cannot manage other keys.
+- Notifications: Signed-in members see a navbar history combining backup jobs and stored events at
+  `/changelog`. Comments missing from a complete YouTube sync are marked deleted and shown with a
+  ghost icon.
 - GitHub token: stored at `/home/t3/.config/kewtube/github_token` with owner-only permissions, or
   provided through an environment variable. Never print, log, or commit it.
 

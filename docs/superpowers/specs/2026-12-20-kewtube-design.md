@@ -14,6 +14,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Download video media and store it in FilePot's S3-compatible object storage.
 - Allow members to create and revoke API keys for programmatic syncs, media downloads, media progress,
   and finished backup-job status/error reporting.
+- Provide a navbar notification history and `/changelog` page covering sync jobs, new comments, description changes, and newly synced videos, grouped by date. Mark comments deleted on YouTube with a ghost indicator.
 - Synchronize video like/dislike counts and rich channel information including descriptions and social links. Show an unsynced-channel warning and provide channel-wide synchronization for all uploaded videos.
 - Provide a usable watch experience with locally stored media, an embedded YouTube fallback, and saved comments.
 - Deploy with `docker compose up` using separate app and PostgreSQL services and persistent volumes.
@@ -21,7 +22,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 ## Non-goals and constraints
 
 - This is a backup viewer, not a complete replacement for YouTube. It downloads and stores media for backed-up videos.
-- Authentication supports email/password credentials plus Google, Discord, and GitHub OAuth2, with persistent HTTP-only sessions and linked provider identities. Members can also create and revoke per-user API keys; keys inherit the owning user's role and do not add separate scopes or per-user backup isolation. API-key management requires a session cookie. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions, notifications, and collaboration features are out of scope.
+- Authentication supports email/password credentials plus Google, Discord, and GitHub OAuth2, with persistent HTTP-only sessions and linked provider identities. Members can also create and revoke per-user API keys; keys inherit the owning user's role and do not add separate scopes or per-user backup isolation. API-key management requires a session cookie. Admins can configure FilePot S3 and manage users; members can browse, search, import, save, and watch content. Subscriptions and collaboration features are out of scope.
 - YouTube Data API v3 requires a server-side `YOUTUBE_API_KEY`. The key must never be exposed to browser code.
 - FilePot is configured as S3-compatible storage from KewTube's admin dashboard. The dashboard saves endpoint, bucket, region, access key, secret key, and path-style settings server-side in PostgreSQL, with environment variables as optional defaults. Secrets are never returned to browser code. The FilePot service itself is external to the Compose stack unless the user provides a container definition.
 - Media downloads use `yt-dlp` and may require FFmpeg for format selection or conversion. Download availability and formats depend on YouTube and video permissions.
@@ -55,6 +56,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Allow Google, Discord, and GitHub OAuth settings to be configured at `/admin`; saved admin values take priority over environment defaults.
 - Track `yt-dlp` download progress in PostgreSQL, display it on saved video pages, and provide a `/downloads` page listing all media downloads.
 - Add a **Retry download** action to `/downloads` for failed, unconfigured, and queued items. Its `POST /api/videos/<id>/media` endpoint retries only media and preserves metadata and comments.
+- Add saved-channel downloaded, saved, and not-saved counters, per-video media status and request-syncing actions on channel pages, retry-all and scroll-stable downloads polling, plus a navbar notification history and `/changelog` page with date grouping and deleted-comment indicators.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.
 - Add `docker-compose.yml`, app and PostgreSQL Dockerfiles/configuration as needed, environment examples, and setup documentation.
 - Verify with focused tests for URL parsing and data mapping, plus build/type checks and a Docker Compose configuration check where Docker is available.

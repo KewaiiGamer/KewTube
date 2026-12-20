@@ -53,7 +53,14 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/job-routes.test.ts` | Backup-job status, error lookup, and authentication |
 | `tests/yt-dlp-progress.test.ts` | Parsing `yt-dlp` progress lines |
 | `tests/session-checks.test.ts` | The proxy's public paths and redirects, `requirePageUser` and `requirePageAdmin`, a page that reads no data without a session, a check that every protected page calls a guard, and server actions that refuse an expired session |
-| `tests/downloads-list.test.tsx` | Retry download button visibility for failed, unconfigured, queued, and ready media states |
+| `tests/downloads-list.test.tsx` | Retry and retry-all button visibility for failed, unconfigured, queued, and ready media states |
+| `tests/video-card.test.tsx` | New-comment notifications, media status visibility, and request-syncing actions on video cards |
+| `tests/saved-channels.test.ts` | Saved-channel inclusion and downloaded, saved, and not-saved counters |
+| `tests/notification-list.test.tsx` | UTC date grouping for navbar and changelog entries |
+| `tests/comments.test.tsx` | Ghost label and message for comments deleted on YouTube |
+| `tests/video-player.test.tsx` | Local player selection for ready media and YouTube fallback for unavailable media |
+| `tests/notifications.test.ts` | Notification event persistence and resource links |
+| `tests/notification-routes.test.ts` | Merged notification history and authentication |
 | `tests/logout.test.ts` | Logout and proxy login redirects use `APP_URL` instead of the container request host, with request-URL fallback |
 | `tests/oauth-settings.test.ts` | OAuth settings precedence: environment versus saved row, the automatic redirect URI that follows `APP_URL`, explicit overrides, and a status without secrets |
 | `tests/media.test.ts` | `MEDIA_DOWNLOAD_DIR`: per-download directories under it, their removal, and a `failed` status when the directory cannot be created |

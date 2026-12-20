@@ -99,6 +99,50 @@ export function SyncChannelButton({ channelId, syncStatus }: {
   );
 }
 
+export function SyncVideoButton({ videoId }: { videoId: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  async function sync(): Promise<void> {
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/videos/${encodeURIComponent(videoId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ downloadMedia: false }),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        status?: string;
+        error?: string;
+        errors?: unknown[];
+      };
+      if (!response.ok) throw new Error(data.error || "The video sync failed.");
+      const warning = data.status === "partial" || Boolean(data.errors?.length);
+      setMessage({
+        kind: warning ? "error" : "success",
+        text: warning ? "Video synced with some warnings" : "Video synced",
+      });
+      router.refresh();
+    } catch (error) {
+      setMessage({ kind: "error", text: error instanceof Error ? error.message : "The video sync failed." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="action-control">
+      <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending} aria-busy={pending}>
+        {pending ? "Syncing…" : message?.kind === "success" ? <CheckIcon /> : null}
+        {pending ? "Syncing…" : message?.kind === "success" ? "Synced" : "Request syncing"}
+      </button>
+      {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}
+    </div>
+  );
+}
+
 export function ShareButton() {
   const [copied, setCopied] = useState(false);
 

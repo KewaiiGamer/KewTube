@@ -21,6 +21,12 @@ export interface VideoCardData {
   channelTitle: string;
   channelAvatarUrl: string | null;
   syncStatus: SyncStatus | null;
+  commentCount?: number | null;
+  latestCommentAt?: Date | string | null;
+  mediaStatus?: MediaStatus | null;
+  mediaProgress?: number | null;
+  mediaProgressDetail?: string | null;
+  mediaError?: string | null;
 }
 
 export interface WatchVideoData extends VideoCardData {
@@ -61,6 +67,7 @@ export interface CommentData {
   likeCount: number | null;
   replyCount: number | null;
   publishedAt: Date | string | null;
+  deletedAt?: Date | string | null;
 }
 
 export function savedVideoCard(
@@ -79,6 +86,10 @@ export function savedVideoCard(
     channelTitle: channelTitle || "Unknown channel",
     channelAvatarUrl,
     syncStatus: video.syncStatus,
+    mediaStatus: video.mediaStatus,
+    mediaProgress: video.mediaProgress,
+    mediaProgressDetail: video.mediaProgressDetail,
+    mediaError: video.mediaError,
   };
 }
 
@@ -204,6 +215,7 @@ export function savedCommentData(comment: Comment): CommentData {
     likeCount: comment.likeCount,
     replyCount: comment.replyCount,
     publishedAt: comment.publishedAt,
+    deletedAt: comment.deletedAt ?? null,
   };
 }
 

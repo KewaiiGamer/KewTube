@@ -121,7 +121,8 @@ export const SCHEMA_SQL = `
     raw JSONB,
     backed_up_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
   );
 
   CREATE TABLE IF NOT EXISTS backup_jobs (
@@ -135,6 +136,15 @@ export const SCHEMA_SQL = `
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ
+  );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id SERIAL PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('comment_added', 'comment_deleted', 'description_changed', 'video_synced')),
+    message TEXT NOT NULL,
+    video_id TEXT REFERENCES videos(id) ON DELETE CASCADE,
+    channel_id TEXT REFERENCES channels(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
   CREATE TABLE IF NOT EXISTS app_settings (
@@ -160,6 +170,9 @@ const INDEX_SQL = `
   CREATE INDEX IF NOT EXISTS videos_backed_up_at_idx ON videos(backed_up_at);
   CREATE INDEX IF NOT EXISTS comments_video_id_idx ON comments(video_id);
   CREATE INDEX IF NOT EXISTS comments_parent_id_idx ON comments(parent_id);
+  CREATE INDEX IF NOT EXISTS notifications_created_at_idx ON notifications(created_at);
+  CREATE INDEX IF NOT EXISTS notifications_video_id_idx ON notifications(video_id);
+  CREATE INDEX IF NOT EXISTS notifications_channel_id_idx ON notifications(channel_id);
   CREATE INDEX IF NOT EXISTS backup_jobs_status_idx ON backup_jobs(status);
 `;
 
@@ -186,6 +199,7 @@ const MIGRATION_SQL = `
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ;
   ALTER TABLE videos ADD COLUMN IF NOT EXISTS backed_up_at TIMESTAMPTZ;
   ALTER TABLE comments ADD COLUMN IF NOT EXISTS reply_count INTEGER;
+  ALTER TABLE comments ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
   ALTER TABLE backup_jobs ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
   ALTER TABLE backup_jobs ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ;
 `;

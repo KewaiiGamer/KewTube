@@ -18,7 +18,7 @@ export default async function LibraryPage() {
   await requirePageUser("/library");
   const [videoResult, channelResult] = await Promise.allSettled([
     listSavedVideos({ limit: 100 }),
-    listSavedChannels(24),
+    listSavedChannels(100),
   ]);
   const videos = videoResult.status === "fulfilled" ? videoResult.value : [];
   const channels = channelResult.status === "fulfilled" ? channelResult.value : [];
@@ -47,7 +47,9 @@ export default async function LibraryPage() {
                 <span className="channel-card__details">
                   <strong>{channel.title || "Untitled channel"}</strong>
                   <span>{formatCount(channel.subscriberCount)} subscribers</span>
-                  <span>{formatCount(channel.videoCount)} videos</span>
+                  <span>{formatCount(channel.downloadedCount)} downloaded</span>
+                  <span>{formatCount(channel.savedCount)} saved</span>
+                  <span>{formatCount(channel.notSavedCount)} not saved</span>
                 </span>
               </Link>
             ))}

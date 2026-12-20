@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useCallback, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 
 import { ImportDialog } from "./import-dialog";
+import { NotificationBell } from "./notification-bell";
 import {
+  ChangelogIcon,
   CompassIcon,
   DownloadIcon,
   HomeIcon,
@@ -65,6 +67,11 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
             <KewTubeLogo />
             <span>KewTube</span>
           </Link>
+          {user ? (
+            <Link className="button button--secondary masthead__changelog" href="/changelog">
+              <ChangelogIcon /><span>Changelog</span>
+            </Link>
+          ) : null}
         </div>
         <form className="masthead__search" action="/search" method="get" role="search">
           <label className="sr-only" htmlFor="global-search">Search YouTube</label>
@@ -77,6 +84,7 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
           </button>
           <Link className="icon-button masthead__library" href="/library" aria-label="Open library"><LibraryIcon /></Link>
           {isAdmin ? <Link className="icon-button masthead__admin" href="/admin" aria-label="Admin dashboard" title="Admin"><ShieldIcon /></Link> : null}
+          {user ? <NotificationBell /> : null}
           <Link className="icon-button masthead__account" href={isAdmin ? "/admin" : "/login"} aria-label={isAdmin ? "Account" : "Sign in"}><UserIcon /></Link>
         </div>
       </header>

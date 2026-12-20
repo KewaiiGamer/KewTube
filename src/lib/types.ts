@@ -148,6 +148,18 @@ export interface Channel {
   updatedAt: Date;
 }
 
+export interface SavedChannel extends Channel {
+  downloadedCount: number;
+  savedCount: number;
+  notSavedCount: number;
+}
+
+export interface SavedChannelRow extends ChannelRow {
+  downloaded_count: DatabaseBigInt;
+  saved_count: DatabaseBigInt;
+  not_saved_count: DatabaseBigInt;
+}
+
 export interface ChannelRow {
   id: string;
   handle: string | null;
@@ -241,6 +253,7 @@ export interface Comment {
   backedUpAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  deletedAt?: Date | null;
 }
 
 export interface CommentRow {
@@ -258,6 +271,27 @@ export interface CommentRow {
   backed_up_at: Date | null;
   created_at: Date;
   updated_at: Date;
+  deleted_at?: Date | null;
+}
+
+export type NotificationEventType = "comment_added" | "comment_deleted" | "description_changed" | "video_synced";
+
+export interface NotificationRow {
+  id: number;
+  type: NotificationEventType;
+  message: string;
+  video_id: string | null;
+  channel_id: string | null;
+  created_at: Date;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationEventType | "sync";
+  message: string;
+  href: string | null;
+  createdAt: string;
+  status?: BackupJobStatus;
 }
 
 export interface BackupJob {

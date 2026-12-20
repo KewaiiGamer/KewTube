@@ -2,6 +2,7 @@ import "server-only";
 
 import { query, withTransaction, type TransactionQuery } from "./db";
 import { deleteMediaObject, downloadVideoMedia, type DownloadVideoMediaOptions } from "./media";
+import { recordNotification } from "./notifications";
 import { parseYouTubeUrlOrThrow, type YouTubeUrlResult } from "./url";
 import {
   chunkArray,
@@ -48,7 +49,7 @@ const CHANNEL_COLUMNS =
 const VIDEO_COLUMNS =
   "id, channel_id, title, description, thumbnail_url, duration_seconds, view_count, like_count, dislike_count, published_at, media_status, media_object_key, media_content_type, media_size_bytes, media_error, media_progress, media_progress_detail, media_updated_at, sync_status, sync_error, last_synced_at, raw, backed_up_at, created_at, updated_at";
 const COMMENT_COLUMNS =
-  "id, video_id, parent_id, author_name, author_profile_image_url, author_channel_id, text, like_count, reply_count, published_at, raw, backed_up_at, created_at, updated_at";
+  "id, video_id, parent_id, author_name, author_profile_image_url, author_channel_id, text, like_count, reply_count, published_at, raw, backed_up_at, created_at, updated_at, deleted_at";
 const BACKUP_JOB_COLUMNS =
   "id, channel_id, video_id, status, error, created_at, updated_at, started_at, finished_at";
 
@@ -150,6 +151,7 @@ export function toComment(row: CommentRow): Comment {
     backedUpAt: nullableDate(row.backed_up_at),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    deletedAt: row.deleted_at ?? null,
   };
 }
 
@@ -311,6 +313,20 @@ async function upsertChannelResource(
   channel: YouTubeChannelResource,
   status: SyncStatus = "synced",
 ): Promise<void> {
+  const existing = await tx<{ description: string | null; backed_up_at: Date | null }>(
+    "SELECT description, backed_up_at FROM channels WHERE id = $1 LIMIT 1",
+    [channel.id],
+  );
+  const previous = existing[0];
+  const nextDescription = channel.description ?? previous?.description ?? null;
+  if (previous?.backed_up_at && previous.description !== nextDescription) {
+    await recordNotification(tx, {
+      type: "description_changed",
+      message: `Description changed for channel ${channel.title || channel.id}`,
+      channelId: channel.id,
+    });
+  }
+
   await tx(
     `INSERT INTO channels
        (id, handle, username, custom_name, title, description, avatar_url, banner_url,
@@ -372,6 +388,28 @@ async function upsertVideoResource(
   tx: TransactionQuery,
   video: YouTubeVideoResource,
 ): Promise<void> {
+  const existing = await tx<{ description: string | null; backed_up_at: Date | null }>(
+    "SELECT description, backed_up_at FROM videos WHERE id = $1 LIMIT 1",
+    [video.id],
+  );
+  const previous = existing[0];
+  const nextDescription = video.description ?? previous?.description ?? null;
+  if (!previous?.backed_up_at) {
+    await recordNotification(tx, {
+      type: "video_synced",
+      message: `New video synced: ${video.title || video.id}`,
+      videoId: video.id,
+      channelId: video.channelId,
+    });
+  } else if (previous.description !== nextDescription) {
+    await recordNotification(tx, {
+      type: "description_changed",
+      message: `Description changed for video ${video.title || video.id}`,
+      videoId: video.id,
+      channelId: video.channelId,
+    });
+  }
+
   if (video.channelId) await upsertChannelPlaceholder(tx, video.channelId, "unsynced");
   await tx(
     `INSERT INTO videos
@@ -416,6 +454,12 @@ async function upsertCommentResource(
   tx: TransactionQuery,
   comment: YouTubeCommentResource,
 ): Promise<void> {
+  const existing = await tx<{ backed_up_at: Date | null }>(
+    "SELECT backed_up_at FROM comments WHERE id = $1 LIMIT 1",
+    [comment.id],
+  );
+  const isNew = !existing[0] || !existing[0].backed_up_at;
+
   if (comment.parentId && comment.parentId !== comment.id) {
     // comments.parent_id is a self-reference. Create a minimal parent first;
     // the real top-level payload updates it later when it is present.
@@ -443,7 +487,8 @@ async function upsertCommentResource(
        published_at = COALESCE(EXCLUDED.published_at, comments.published_at),
        raw = COALESCE(EXCLUDED.raw, comments.raw),
        backed_up_at = NOW(),
-       updated_at = NOW()`,
+       updated_at = NOW(),
+       deleted_at = NULL`,
     [
       comment.id,
       comment.videoId,
@@ -458,6 +503,13 @@ async function upsertCommentResource(
       JSON.stringify(comment.raw ?? {}),
     ],
   );
+  if (isNew) {
+    await recordNotification(tx, {
+      type: "comment_added",
+      message: `New comment from ${comment.authorName || "YouTube user"} on video ${comment.videoId}`,
+      videoId: comment.videoId,
+    });
+  }
 }
 
 async function upsertCommentResources(
@@ -578,21 +630,46 @@ function commentsFromThreads(
   return threads.flatMap((thread) => [thread.topLevel, ...thread.replies]);
 }
 
+async function markDeletedComments(videoId: string, seenCommentIds: Set<string>): Promise<void> {
+  await withTransaction(async (tx) => {
+    const rows = await tx<{ id: string }>(
+      `UPDATE comments SET deleted_at = NOW(), updated_at = NOW()
+       WHERE video_id = $1 AND deleted_at IS NULL AND id <> ALL($2::text[])
+       RETURNING id`,
+      [videoId, [...seenCommentIds]],
+    );
+    for (const row of rows) {
+      await recordNotification(tx, {
+        type: "comment_deleted",
+        message: `Comment deleted on YouTube for video ${videoId}`,
+        videoId,
+      });
+    }
+  });
+}
+
 async function backupCommentPages(
   videoId: string,
   options: BackupOptions,
   errors: BackupIssue[],
 ): Promise<void> {
+  const seenCommentIds = new Set<string>();
+  let complete = true;
   await getVideoCommentThreads(videoId, {
     ...options,
     onPage: async (threads) => {
       for (const thread of threads) {
-        if (thread.error) errors.push(makeIssue("comment", thread.id, thread.error));
+        if (thread.error) {
+          complete = false;
+          errors.push(makeIssue("comment", thread.id, thread.error));
+        }
       }
       const comments = commentsFromThreads(threads);
+      for (const comment of comments) seenCommentIds.add(comment.id);
       if (comments.length > 0) await upsertCommentRecords(comments);
     },
   });
+  if (complete) await markDeletedComments(videoId, seenCommentIds);
 }
 
 async function backupVideoById(

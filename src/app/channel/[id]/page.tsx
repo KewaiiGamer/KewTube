@@ -159,6 +159,8 @@ export default async function ChannelPage({ params, searchParams }: {
             emptyTitle={channel.isSaved ? "No saved uploads" : "No uploads available"}
             emptyMessage={channel.isSaved ? "Sync all to back up this channel's uploaded videos." : "YouTube did not return uploads for this channel."}
             emptyAction={<SyncChannelButton channelId={channel.id} returnTo={returnTo} syncStatus={channel.syncStatus} />}
+            showMediaStatus
+            showSyncAction
           />
         </section>
       )}
