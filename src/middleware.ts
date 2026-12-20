@@ -14,13 +14,23 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function hasBearerToken(request: NextRequest): boolean {
+  const authorization = request.headers.get("authorization");
+  return authorization !== null && /^Bearer\s+\S+/i.test(authorization);
+}
+
 export function middleware(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname) || request.cookies.has(SESSION_COOKIE_NAME)) {
+  const isApiRequest = pathname.startsWith("/api/");
+  if (
+    isPublicPath(pathname) ||
+    request.cookies.has(SESSION_COOKIE_NAME) ||
+    (isApiRequest && hasBearerToken(request))
+  ) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/api/")) {
+  if (isApiRequest) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 

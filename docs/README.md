@@ -8,7 +8,7 @@ docs. Each topic has one home here.
 
 | Doc | Read it for |
 | --- | --- |
-| [CONFIGURATION.md](CONFIGURATION.md) | Every environment variable; FilePot and OAuth settings in the admin dashboard and how they take priority over `.env`; YouTube API key and quota; the initial admin; where each kind of data is stored |
+| [CONFIGURATION.md](CONFIGURATION.md) | Every environment variable; FilePot and OAuth settings in the admin dashboard and how they take priority over `.env`; YouTube API key and quota; KewTube API keys; the initial admin; where each kind of data is stored |
 | [OPERATIONS.md](OPERATIONS.md) | Running on a server with Docker Compose, first setup, volumes and backups, reverse proxy and HTTPS, media downloads and `yt-dlp` updates, account administration, upgrades, host install, troubleshooting |
 
 ## Team
@@ -30,6 +30,7 @@ Rules for assistants and contributors are in [`AGENTS.md`](../AGENTS.md).
 | Run KewTube on a server | [OPERATIONS.md](OPERATIONS.md#running-with-docker-compose) |
 | Connect FilePot so videos play locally | [OPERATIONS.md](OPERATIONS.md#first-setup), fields in [CONFIGURATION.md](CONFIGURATION.md#filepot-s3) |
 | Let people sign in with Google, Discord, or GitHub | [CONFIGURATION.md](CONFIGURATION.md#oauth-providers) |
+| Create API keys for programmatic syncs and downloads | [README.md](../README.md#api-keys), [ARCHITECTURE.md](ARCHITECTURE.md#authentication-and-sessions) |
 | Stop strangers from registering | [OPERATIONS.md](OPERATIONS.md#registration) |
 | Know why a video plays the YouTube embed | [ARCHITECTURE.md](ARCHITECTURE.md#playback), then [OPERATIONS.md](OPERATIONS.md#troubleshooting) |
 | Follow or retry a media download | [OPERATIONS.md](OPERATIONS.md#media-downloads) |

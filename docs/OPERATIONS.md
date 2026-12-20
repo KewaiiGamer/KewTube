@@ -41,6 +41,8 @@ existing S3-compatible service that the app reaches by URL.
    ([Registration](#registration)).
 5. Check that it works: paste a video URL into the import dialog in the masthead, then follow the
    download on **Downloads** (`/downloads`) or on the video's watch page.
+6. Optional: open `/api-keys` to create a key for programmatic syncs and downloads. Copy the full
+   token once and send it as `Authorization: Bearer <key>`; see [API keys](../README.md#api-keys).
 
 ### Volumes
 
@@ -54,8 +56,8 @@ files stay in FilePot, but nothing in KewTube points to them any more.
 
 ## Backups
 
-The database holds every backup record, user, session, and setting, including the FilePot and OAuth
-secrets. Treat the dump as a secret.
+The database holds every backup record, user, session, API key, and setting, including the FilePot
+and OAuth secrets. API-key rows contain hashes rather than raw tokens. Treat the dump as a secret.
 
 ```sh
 # Dump (use your POSTGRES_USER and POSTGRES_DB)
@@ -163,8 +165,8 @@ Run SQL with `docker compose exec db psql -U postgres -d kewtube`.
   ```
 
 - **Remove a user.** There is no button for this. Run
-  `DELETE FROM users WHERE email = 'user@example.com';`, which also removes the user's sessions and
-  linked OAuth identities. Do not remove the last admin.
+  `DELETE FROM users WHERE email = 'user@example.com';`, which also removes the user's sessions,
+  linked OAuth identities, and API keys. Do not remove the last admin.
 - **Sessions.** Sessions last 30 days. Expired rows are not purged automatically. To remove them,
   run `DELETE FROM sessions WHERE expires_at < NOW();`. To sign everyone out, run
   `DELETE FROM sessions;`.
@@ -238,6 +240,7 @@ Downloads use the system temporary directory unless `TMPDIR` points somewhere el
 | Symptom | Cause and fix |
 | --- | --- |
 | Every page redirects to `/login`, or signing in loops | The session cookie is `Secure` but the site is opened over plain HTTP (for example, `APP_URL` is `https:` but you used `http://host:3000`). Open the app at `APP_URL`, or set `APP_URL` to the URL you actually use and run `docker compose up -d` |
+| API requests return `401` with a key | The key is revoked, its user was deleted, or the request does not use `Authorization: Bearer <key>` |
 | The admin password does not work after you changed `ADMIN_PASSWORD` | An existing password is never replaced. See [Reset the admin password](#accounts) |
 | Every request fails with `DATABASE_URL is required to connect to PostgreSQL` | `DATABASE_URL` is missing (host install) |
 | Log shows `ADMIN_EMAIL must be a valid email address` | Fix `ADMIN_EMAIL` and restart. Until then, every database request fails |

@@ -40,6 +40,9 @@ export function UserIcon(props: IconProps) {
 export function ShieldIcon(props: IconProps) {
   return <svg {...defaults} {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>;
 }
+export function KeyIcon(props: IconProps) {
+  return <svg {...defaults} {...props}><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 7l3 3M19 4l2 2" /></svg>;
+}
 export function CloseIcon(props: IconProps) {
   return <svg {...defaults} {...props}><path d="m6 6 12 12M18 6 6 18" /></svg>;
 }

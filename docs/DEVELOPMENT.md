@@ -46,17 +46,21 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/url.test.ts` | URL parsing: watch, short, Shorts, embed, and live video URLs, and channel IDs, handles, usernames, and custom URLs |
 | `tests/backups.test.ts` | The YouTube client helpers that backups rely on: pagination and the repeated-token guard, deduplication, batching, normalization, channel resolution, comment threads, and search |
 | `tests/api-routes.test.ts` | Route handlers for health, search, video import, refresh, and delete, channel import, and media streaming with `Range`, including `401`/`403` mapping |
+| `tests/api-keys.test.ts` | API-key hashing, ownership, authentication lookup, and the middleware bearer gate |
+| `tests/api-key-routes.test.ts` | API-key route authentication, creation, listing, validation, and revocation |
+| `tests/auth-api-keys.test.ts` | Session precedence and bearer-token fallback |
+| `tests/job-routes.test.ts` | Backup-job status and error polling |
 | `tests/yt-dlp-progress.test.ts` | Parsing `yt-dlp` progress lines |
 
 - **No real services.** Tests never call YouTube, an OAuth provider, FilePot, or PostgreSQL. The
   services take injectable options for this: `fetch`, `apiKey`, and `baseUrl` on the YouTube client
   (`YouTubeClientOptions`), and `downloader`, `s3Client`, `settings`, and `downloadDirectory` on
   `downloadVideoMedia`. Route tests replace whole modules with `vi.mock` (see the top of
-  `tests/api-routes.test.ts`).
+  `tests/api-routes.test.ts`). API-key service tests mock the database query helper.
 - **Not covered yet.** Code whose behavior lives in SQL has no tests against a real database: users
   and OAuth linking, sessions, settings, backup upserts, and media status updates. The same goes for
-  the auth, register, downloads, and admin routes. Verify changes there on a running instance and
-  say so in the hand-over.
+  the register, downloads, and admin routes. API-key tests also mock PostgreSQL. Verify changes there
+  on a running instance and say so in the hand-over.
 - **Running a subset.** One file: `npx vitest run tests/url.test.ts`. By test name: `npx vitest run
   -t "Range"`. Watch mode: `npx vitest`.
 
@@ -79,7 +83,7 @@ API) and the ones you did not.
 | --- | --- |
 | New API route | `src/app/api/<resource>/route.ts`. Wrap member routes in `withMemberAccess`. Admin routes call `requireAdmin()` inside `withApiErrors`. Parse input with the helpers in `src/lib/api.ts`, put the logic in a `src/lib/` service, add a case to `tests/api-routes.test.ts`, and add a row to the [route table](ARCHITECTURE.md#api-routes) |
 | New page | `src/app/<path>/page.tsx` as a server component, with data from `src/components/server-content.ts` and mapping in `view-models.ts`. Add a navigation entry in `app-shell.tsx` if needed, and a row to the [page table](ARCHITECTURE.md#pages) |
-| New public path | `isPublicPath` in `src/middleware.ts`. Everything else requires a session cookie. A public route must not return member data |
+| New public path | `isPublicPath` in `src/middleware.ts`. Everything else requires a session cookie, except API requests with a bearer token, which routes validate. A public route must not return member data |
 | New table or column | Add it to `SCHEMA_SQL` for new installs and as `ALTER TABLE … ADD COLUMN IF NOT EXISTS` in `MIGRATION_SQL` for existing ones (`src/lib/db.ts`). Update the `*_COLUMNS` lists and the row types in `src/lib/types.ts`. Never drop or rename a column in place |
 | New environment variable | Read it on the server only. Add it to `.env.example`, the `app.environment` list in `docker-compose.yml`, [CONFIGURATION.md](CONFIGURATION.md#environment-variables), and `README.md` |
 | New admin setting | An `app_settings` key and a service shaped like `src/lib/settings.ts`: environment defaults, saved values on top, an advisory lock on save, write-only secrets, and a browser-safe status. Add an admin route with `requireAdmin`, and a panel in `src/app/admin/page.tsx` |

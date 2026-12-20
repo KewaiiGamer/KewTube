@@ -128,14 +128,23 @@ uploads and the details, plus at least one unit per video for its comments. When
 search answers `500` with YouTube's message. An import in progress keeps what it already saved and
 ends `partial`, or `failed` when nothing was saved.
 
-API-key access sees only public data. Private, members-only, or owner-only fields, and comments on
+YouTube API-key access sees only public data. Private, members-only, or owner-only fields, and comments on
 videos with comments disabled, are missing from the backup.
+
+## KewTube API keys
+
+KewTube API keys are user credentials for programmatic access, separate from the server-side
+`YOUTUBE_API_KEY` used to call YouTube. Members create and revoke them at `/api-keys`; there is no
+environment variable for them. The raw token is returned once at creation, and PostgreSQL stores only
+its SHA-256 hash, a display prefix, the owning user, and lifecycle timestamps. Send the token as
+`Authorization: Bearer <key>` to member API routes. Keys inherit the owning user's role and are
+revoked when that user is deleted.
 
 ## Where data is stored
 
 | Data | Stored in |
 | --- | --- |
-| Users, identities, sessions | PostgreSQL |
+| Users, identities, sessions, API keys | PostgreSQL (`api_keys` stores hashes, not raw tokens) |
 | Channels, videos, comments, raw API JSON, backup jobs | PostgreSQL |
 | Media status and download progress | PostgreSQL (`videos.media_*`) |
 | FilePot and OAuth settings, including their secrets | PostgreSQL (`app_settings`) |

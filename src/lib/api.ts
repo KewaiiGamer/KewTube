@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireUser } from "./auth";
+import type { User } from "./types";
 
 /** A client-correction error that should be returned as HTTP 400. */
 export class ApiValidationError extends Error {
@@ -68,13 +69,13 @@ export async function withApiErrors(
   }
 }
 
-/** Every member API uses the same session check and AuthError mapping. */
+/** Every member API uses the same authentication check and AuthError mapping. */
 export async function withMemberAccess(
-  handler: () => Promise<Response>,
+  handler: (user: User) => Promise<Response>,
 ): Promise<Response> {
   return withApiErrors(async () => {
-    await requireUser();
-    return handler();
+    const user = await requireUser();
+    return handler(user);
   });
 }
 

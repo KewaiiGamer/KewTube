@@ -9,6 +9,7 @@ import {
   CompassIcon,
   DownloadIcon,
   HomeIcon,
+  KeyIcon,
   LibraryIcon,
   MenuIcon,
   PlusIcon,
@@ -24,6 +25,7 @@ const navItems: { href: string; label: string; icon: ComponentType<SVGProps<SVGS
   { href: "/library", label: "Library", icon: LibraryIcon },
   { href: "/downloads", label: "Downloads", icon: DownloadIcon },
   { href: "/search", label: "Search", icon: CompassIcon },
+  { href: "/api-keys", label: "API keys", icon: KeyIcon },
 ];
 
 function KewTubeLogo() {
