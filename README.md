@@ -1,0 +1,119 @@
+# KewTube
+
+KewTube is a self-hosted YouTube backup viewer built with Next.js, PostgreSQL, yt-dlp, FFmpeg, and FilePot S3-compatible object storage. It saves channel and video metadata, comments, and replies in PostgreSQL; downloaded media is stored in FilePot rather than in Git or PostgreSQL.
+
+## Requirements
+
+- Node.js 22 or newer and npm for local development
+- PostgreSQL 16 or newer
+- Python 3 with `yt-dlp`, and FFmpeg, for media downloads
+- Docker with the Compose plugin for the containerized deployment
+- A YouTube Data API v3 key for live search and imports
+
+## Local setup
+
+1. Create a PostgreSQL database and copy the environment template:
+
+   ```sh
+   createdb kewtube
+   cp .env.example .env
+   ```
+
+2. Edit `.env`. At minimum, set `YOUTUBE_API_KEY`, choose a strong `ADMIN_PASSWORD`, and update `DATABASE_URL` if your local database differs from the example. The initial administrator is seeded during the first database initialization; changing `ADMIN_EMAIL` or `ADMIN_PASSWORD` later does not replace an existing password hash.
+
+3. Install dependencies and start the development server:
+
+   ```sh
+   npm ci
+   npm run dev
+   ```
+
+   Open <http://localhost:3000>. The database schema is created idempotently when the application first initializes its database connection.
+
+For media downloads, install `yt-dlp` (for example, `python3 -m pip install --user yt-dlp`) and FFmpeg using your operating system's package manager. Metadata backups can still be saved when media download or FilePot is unavailable.
+
+## Configuration
+
+`.env` is ignored by Git. Keep YouTube, OAuth, database, administrator, and FilePot secrets server-side.
+
+| Setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection used by local development. Compose derives its app connection from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database and credentials for the Compose PostgreSQL service. Change the default password before a public deployment. |
+| `YOUTUBE_API_KEY` | Server-side YouTube Data API v3 key. Enable the API and monitor quota in Google Cloud. |
+| `APP_URL` | Public application URL used to derive OAuth callback URLs. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | Optional Discord OAuth2 configuration. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` | Optional GitHub OAuth2 configuration. |
+| `FILEPOT_ENDPOINT`, `FILEPOT_BUCKET`, `FILEPOT_REGION`, `FILEPOT_ACCESS_KEY`, `FILEPOT_SECRET_KEY`, `FILEPOT_PATH_STYLE` | Optional environment defaults for FilePot S3 settings. |
+
+For each enabled OAuth provider, register the corresponding callback URL with the provider. The default callback path is `/api/auth/<provider>/callback`; set `APP_URL` and any provider-specific `*_REDIRECT_URI` values to match the public deployment URL.
+
+### FilePot from the admin dashboard
+
+FilePot is configured through `/admin` after signing in as an administrator. Enter the S3 endpoint, bucket, region, access key, secret key, and path-style option, then save and test the connection. Environment variables provide optional defaults, while dashboard values are stored server-side in PostgreSQL. The FilePot service itself is external to this Compose stack.
+
+When FilePot is not configured or a media operation fails, KewTube records the media status and retains the saved metadata and comments. The watch page can use its YouTube embed fallback instead of a broken local player.
+
+## Docker Compose deployment
+
+1. Copy and edit the environment file:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+   Set at least `YOUTUBE_API_KEY`, a strong `ADMIN_PASSWORD`, and a strong `POSTGRES_PASSWORD`. Set `APP_URL` to the public URL used for OAuth callbacks.
+
+2. Build and start the app and PostgreSQL services:
+
+   ```sh
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+   The app listens on <http://localhost:3000>. Compose waits for PostgreSQL's `pg_isready` health check before starting the app. The app also has a health check against `/api/health`.
+
+3. Inspect logs or stop the stack:
+
+   ```sh
+   docker compose logs -f app
+   docker compose down
+   ```
+
+The named `app_data` volume persists the writable media/download directory at `/data`, and `postgres_data` persists PostgreSQL data. `docker compose down` does not delete these volumes. To deliberately remove both data volumes, use `docker compose down -v` and confirm that you no longer need the saved backups.
+
+To rebuild after application changes, run `docker compose up --build -d` again. For a production deployment, put the app behind HTTPS/reverse proxy as appropriate and update `APP_URL` and OAuth redirect URIs.
+
+## Backup and media behavior
+
+- YouTube search is live discovery; explicit imports and saves create durable PostgreSQL backups.
+- Channel imports use the uploads playlist, follow pagination, and deduplicate video IDs. Metadata and comments are upserted so refreshes preserve previously successful records.
+- API, quota, comment, and media failures can produce a partial import without erasing existing data.
+- `yt-dlp` downloads media and FFmpeg supports format merging/conversion. Successfully downloaded files are uploaded to FilePot under video-specific object keys; PostgreSQL stores object references and media status, not media bytes.
+- Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
+
+## Verification
+
+Run the available checks before publishing:
+
+```sh
+npm test
+npm run typecheck
+npm run build
+docker compose config
+```
+
+Docker Compose configuration validation requires Docker Compose; the other commands require the local Node dependencies.
+
+## GitHub publication
+
+The project is intended for <https://github.com/KewaiiGamer/KewTube>. After committing the changes and authenticating with the available GitHub credentials, publish the branch with:
+
+```sh
+git remote add origin https://github.com/KewaiiGamer/KewTube.git  # omit if origin exists
+git push -u origin main
+```
+
+Use the appropriate branch name if publishing a feature branch instead of `main`. Do not commit `.env` or other files containing credentials.

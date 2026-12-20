@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules
+.next
+out
+coverage
+
+# Keep local secrets and editor/OS files out of the build context.
+.env
+.env.*
+.git
+.github
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Container runtime files are not needed by the Next.js build.
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+docs
