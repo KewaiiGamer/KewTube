@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 
-import { saveVideoAction, syncChannelAction } from "./actions";
+import { saveVideoAction } from "./actions";
 import { initialActionState } from "./action-types";
 import { CheckIcon, SaveIcon, ShareIcon } from "./icons";
 
@@ -34,28 +34,50 @@ export function SaveButton({ videoId, returnTo, label = "Save" }: {
   );
 }
 
-export function SyncChannelButton({ channelId, returnTo }: {
+export function SyncChannelButton({ channelId }: {
   channelId: string;
   returnTo: string;
 }) {
   const router = useRouter();
-  const [state, formAction, isPending] = useActionState(syncChannelAction, initialActionState);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => {
-    if (state.status === "success") router.refresh();
-  }, [router, state.status]);
+  async function sync(): Promise<void> {
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId, downloadMedia: false }),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        status?: string;
+        error?: string;
+        errors?: unknown[];
+      };
+      if (!response.ok) throw new Error(data.error || "The channel sync failed.");
+      const warning = data.status === "partial" || Boolean(data.errors?.length);
+      setMessage({
+        kind: warning ? "error" : "success",
+        text: warning ? "Channel synced with some warnings" : "All channel videos synced",
+      });
+      router.refresh();
+    } catch (error) {
+      setMessage({ kind: "error", text: error instanceof Error ? error.message : "The channel sync failed." });
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div className="action-control">
-      <form action={formAction}>
-        <input type="hidden" name="channelId" value={channelId} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <button className="button button--secondary button--small" type="submit" disabled={isPending || state.status === "success"}>
-          {state.status === "success" ? <CheckIcon /> : null}
-          {isPending ? "Syncing all…" : state.status === "success" ? "Synced" : "Sync all"}
-        </button>
-      </form>
-      {state.message ? <span className={`action-message action-message--${state.status}`} role="status">{state.message}</span> : null}
+      <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending}>
+        {pending ? "Syncing all…" : message?.kind === "success" ? <CheckIcon /> : null}
+        {pending ? "Syncing all…" : message?.kind === "success" ? "Synced" : "Sync all"}
+      </button>
+      {pending ? <span className="action-message" role="status">Syncing all channel videos…</span> : null}
+      {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}
     </div>
   );
 }
