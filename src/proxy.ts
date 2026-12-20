@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { appUrl } from "./lib/app-url";
+
 // The proxy is an optimistic gate: it checks for a session cookie and allows
 // bearer-token API requests through for route-level validation. Signed-out
 // visitors are redirected before any page work starts. It is not the
@@ -38,7 +40,7 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  const loginUrl = new URL("/login", request.url);
+  const loginUrl = appUrl("/login", request.url);
   loginUrl.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(loginUrl);
 }

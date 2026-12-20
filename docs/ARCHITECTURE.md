@@ -105,7 +105,7 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 | `/api/search` | GET | member | Parameters: `q` (or `query`), `type` (`video` or `channel`), `pageToken`, and `maxResults` (1–50) |
 | `/api/videos` | POST | member | `{ url, downloadMedia = true }` imports a video. Returns the backup result: `500` when it failed, `200` otherwise, including `partial` |
 | `/api/videos/<id>` | GET, POST, DELETE | member | GET returns the saved video. POST refreshes metadata, comments, and media (`{ downloadMedia = true }`). DELETE removes the FilePot object, then the row and its comments |
-| `/api/videos/<id>/media` | GET | member | `{ mediaStatus, mediaProgress, mediaProgressDetail, mediaError }` for polling |
+| `/api/videos/<id>/media` | GET, POST | member | GET returns `{ mediaStatus, mediaProgress, mediaProgressDetail, mediaError }` for polling. POST retries the media download without refreshing metadata or comments; returns `404` for a missing video and `500` for a failed download |
 | `/api/channels` | POST | member | `{ url }` imports a channel, and `{ channelId }` (or `{ id }`) refreshes a saved one. `downloadMedia` defaults to `false` |
 | `/api/media/<id>` | GET | member | Streams the FilePot object, forwarding `Range` (`206` for partial content). Returns `404` when the media is not ready |
 | `/api/downloads` | GET | member | `{ downloads }`: the same list as `/downloads` |
@@ -121,7 +121,9 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 - **Optimistic gate.** The proxy treats `/login`, `/register`, `/api/health`, and `/api/auth/*` as
   public. Every page needs a `kewtube_session` cookie. An `/api/*` request with an
   `Authorization: Bearer …` header also passes the proxy for route-level validation. The proxy checks
-  only credential presence and is not the authorization boundary.
+  only credential presence and is not the authorization boundary. Public login redirects use
+  `APP_URL` when configured, falling back to the request URL for local development, so container
+  hostnames such as `0.0.0.0` do not leak into browser redirects.
 - **Session checks.** Code that reads or changes data validates the session against the database
   first:
   - every protected page calls `requirePageUser`, and `/admin` calls `requirePageAdmin`
@@ -251,7 +253,9 @@ from channel imports do (those are always saved without media).
 `/api/videos/<id>/media` every 2 s until the status is `ready` or `failed`, then refreshes the page
 so the local player appears. `/downloads` polls `/api/downloads` every 3 s. API-key clients can use
 the same endpoints with the bearer header. `GET /api/jobs/<jobId>` provides finished-job status and
-error lookup; the media endpoints above provide the pollable progress.
+error lookup; the media endpoints above provide the pollable progress. The `/downloads` page offers
+**Retry download** for `failed`, `not_configured`, and `pending` items. Its `POST
+/api/videos/<id>/media` request retries only the media operation.
 
 A download interrupted by a server restart leaves `pending` or `downloading` behind. Failed or
 interrupted downloads are not retried automatically
@@ -309,7 +313,7 @@ src/
       jobs/[id]/           backup-job status and error lookup
       auth/                login, register, logout, session, [provider]/start, [provider]/callback
       search/              live YouTube search
-      videos/              import; [id] get, refresh, delete; [id]/media progress
+      videos/              import; [id] get, refresh, delete; [id]/media progress and retry
       channels/            channel import and refresh
       media/[id]/          FilePot streaming with Range
       downloads/           media download list
@@ -328,6 +332,7 @@ src/
   lib/
     db.ts                  pool, schema, migrations, initial admin, query, withTransaction
     api.ts                 route helpers and error mapping
+    app-url.ts             public application URL resolution for redirects
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
     api-keys.ts            hashed bearer tokens and API-key lifecycle
     page-auth.ts           session checks for pages

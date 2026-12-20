@@ -13,7 +13,7 @@ vi.mock("../src/lib/backups", () => ({
   refreshVideoBackup: vi.fn(),
 }));
 vi.mock("../src/lib/youtube", () => ({ searchYouTube: vi.fn() }));
-vi.mock("../src/lib/media", () => ({ getMediaObject: vi.fn() }));
+vi.mock("../src/lib/media", () => ({ getMediaObject: vi.fn(), downloadVideoMedia: vi.fn() }));
 
 import { requireUser } from "../src/lib/auth";
 import {
@@ -25,11 +25,12 @@ import {
   refreshChannelBackup,
   refreshVideoBackup,
 } from "../src/lib/backups";
-import { getMediaObject } from "../src/lib/media";
+import { downloadVideoMedia, getMediaObject } from "../src/lib/media";
 import { searchYouTube } from "../src/lib/youtube";
 import { POST as importChannel } from "../src/app/api/channels/route";
 import { GET as health } from "../src/app/api/health/route";
 import { GET as getMedia } from "../src/app/api/media/[id]/route";
+import { POST as retryMedia } from "../src/app/api/videos/[id]/media/route";
 import { GET as search } from "../src/app/api/search/route";
 import { POST as importVideo } from "../src/app/api/videos/route";
 import {
@@ -48,6 +49,7 @@ const deleteVideoBackupMock = vi.mocked(deleteVideoBackup);
 const refreshVideoBackupMock = vi.mocked(refreshVideoBackup);
 const searchYouTubeMock = vi.mocked(searchYouTube);
 const getMediaObjectMock = vi.mocked(getMediaObject);
+const downloadVideoMediaMock = vi.mocked(downloadVideoMedia);
 
 const member = {
   id: 1,
@@ -198,6 +200,25 @@ describe("application API routes", () => {
     expect(response.headers.get("Content-Type")).toBe("video/mp4");
     expect(await response.text()).toBe("hello");
     expect(getMediaObjectMock).toHaveBeenCalledWith("video1", "bytes=0-4");
+  });
+
+  it("retries a media download without refreshing the backup", async () => {
+    getVideoBackupMock.mockResolvedValue({ id: "video1" } as any);
+    downloadVideoMediaMock.mockResolvedValue({
+      videoId: "video1",
+      status: "downloading",
+      objectKey: null,
+      contentType: null,
+      sizeBytes: null,
+      error: null,
+    } as any);
+    const response = await retryMedia(new Request("http://localhost/api/videos/video1/media", {
+      method: "POST",
+    }), context("video1"));
+
+    expect(response.status).toBe(200);
+    expect(downloadVideoMediaMock).toHaveBeenCalledWith("video1");
+    expect(refreshVideoBackupMock).not.toHaveBeenCalled();
   });
 
   it("returns 404 when media is not ready and exposes public health", async () => {

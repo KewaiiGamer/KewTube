@@ -129,8 +129,10 @@ download media:
   download is running:
   `docker compose exec app sh -c 'rm -rf /data/media/kewtube-media-*'`.
 - **Retrying.** Failed downloads, and downloads interrupted by a restart (left as `pending` or
-  `downloading`), are not retried automatically. To retry one, refresh the video while signed in.
-  For example, run this from the browser console on any KewTube page:
+  `downloading`), are not retried automatically. The **Downloads** page shows **Retry download** for
+  `failed`, `not_configured`, and `pending` items. It calls `POST /api/videos/<id>/media`, which
+  retries only the media operation and preserves metadata and comments. You can also refresh the
+  video while signed in. For example, run this from the browser console on any KewTube page:
 
   ```js
   await fetch("/api/videos/<videoId>", {
@@ -250,6 +252,7 @@ directory, which the server user must be able to create and write.
 | Symptom | Cause and fix |
 | --- | --- |
 | Every page redirects to `/login`, or signing in loops | The session cookie is `Secure` but the site is opened over plain HTTP (for example, `APP_URL` is `https:` but you used `http://host:3000`, or `COOKIE_SECURE=true`). Open the app at `APP_URL`, or set `APP_URL` to the URL you actually use and run `docker compose up -d` |
+| Logout or protected-page redirects use `0.0.0.0` | `APP_URL` is not set to the public application URL, or the request host is the container's `0.0.0.0`. Set `APP_URL` and restart the app |
 | API requests return `401` with a key | The key is revoked, its user was deleted, or the request does not use `Authorization: Bearer <key>` |
 | The admin password does not work after you changed `ADMIN_PASSWORD` | An existing password is never replaced. See [Reset the admin password](#accounts) |
 | Signing in as `ADMIN_EMAIL` fails on a new install | Both `ADMIN_EMAIL` and `ADMIN_PASSWORD` must be set, and the log shows `KewTube initial administrator not seeded` when the password is too short or is the example placeholder. Fix `.env` and run `docker compose up -d` |
