@@ -15,11 +15,14 @@ import {
   type GetObjectCommandOutput,
 } from "@aws-sdk/client-s3";
 
+import { getCurrentUser } from "./auth";
 import { query } from "./db";
+import { getOAuthAccessToken } from "./oauth-tokens";
 import { getFilePotSettings, isFilePotConfigured } from "./settings";
 import type { FilePotSettings, MediaDownloadResult, MediaStatus } from "./types";
 import { describeS3Error } from "./s3-errors";
 import { parseYtDlpProgress } from "./yt-dlp-progress";
+import { getYouTubeStreamUrl } from "./youtube-player";
 
 export interface DownloadVideoMediaOptions {
   settings?: FilePotSettings;
@@ -29,6 +32,8 @@ export interface DownloadVideoMediaOptions {
   ytDlpPath?: string;
   /** Optional Netscape cookies file used when YouTube requires a bot check. */
   cookiesFile?: string;
+  /** Google OAuth access token used for cookie-free player URL resolution. */
+  accessToken?: string;
   /** Inject a downloader in tests without changing the production yt-dlp path. */
   downloader?: (videoId: string, directory: string) => Promise<string>;
 }
@@ -177,6 +182,7 @@ async function runYtDlp(
   ytDlpPath: string,
   onProgress?: (percent: number, detail: string) => void | Promise<void>,
   cookiesFile?: string,
+  sourceUrl?: string,
 ): Promise<string> {
   const outputTemplate = join(directory, `${videoId}.%(ext)s`);
   const child = spawn(ytDlpPath, [
@@ -196,7 +202,7 @@ async function runYtDlp(
     "--output",
     outputTemplate,
     ...(cookiesFile ? ["--cookies", cookiesFile] : []),
-    `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+    sourceUrl ?? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
   ], { stdio: ["ignore", "pipe", "pipe"] });
 
   let output = "";
@@ -259,6 +265,15 @@ export async function downloadVideoMedia(
   let temporaryDirectory: string | null = null;
   let objectKey: string | null = null;
   const cookiesFile = options.cookiesFile ?? process.env.YOUTUBE_COOKIES_FILE?.trim();
+  let accessToken = options.accessToken ?? null;
+  if (!accessToken && !options.downloader) {
+    try {
+      const user = await getCurrentUser();
+      if (user) accessToken = await getOAuthAccessToken(user.id, "google");
+    } catch {
+      accessToken = null;
+    }
+  }
   try {
     if (cookiesFile && !existsSync(/* turbopackIgnore: true */ cookiesFile)) {
       throw new Error(`YOUTUBE_COOKIES_FILE does not exist: ${cookiesFile}`);
@@ -267,11 +282,19 @@ export async function downloadVideoMedia(
     // download instead of leaving the video stuck in "downloading".
     const { directory, temporary } = await createDownloadDirectory(options);
     if (temporary) temporaryDirectory = directory;
+    let sourceUrl: string | null = null;
+    if (accessToken) {
+      try {
+        sourceUrl = await getYouTubeStreamUrl(videoId, accessToken);
+      } catch {
+        sourceUrl = null;
+      }
+    }
     const filePath = options.downloader
       ? await options.downloader(videoId, directory)
       : await runYtDlp(videoId, directory, options.ytDlpPath ?? "yt-dlp", async (percent, detail) => {
           await recordMediaProgress(videoId, percent, detail);
-        }, cookiesFile);
+        }, cookiesFile, sourceUrl ?? undefined);
     const information = await stat(filePath);
     const contentType = contentTypeForFile(filePath);
     objectKey = `videos/${videoId}/${basename(filePath)}`;
