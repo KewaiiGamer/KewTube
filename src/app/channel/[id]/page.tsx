@@ -96,7 +96,7 @@ export default async function ChannelPage({ params, searchParams }: {
               ? "Some channel or video metadata is out of date. Sync all to refresh every uploaded video."
               : "Save this channel to keep its metadata, uploaded videos, and comments in your library.")}</p>
           </div>
-          <SyncChannelButton channelId={channel.id} returnTo={returnTo} />
+          <SyncChannelButton channelId={channel.id} returnTo={returnTo} syncStatus={channel.syncStatus} />
         </div>
       ) : null}
       {savedError && savedChannel ? <div className="notice notice--warning">{savedError}</div> : null}
@@ -121,7 +121,7 @@ export default async function ChannelPage({ params, searchParams }: {
         </div>
         <div className="channel-header__actions">
           <a className="button button--primary" href={youtubeChannelUrl(channel.id)} target="_blank" rel="noreferrer">Subscribe on YouTube</a>
-          <SyncChannelButton channelId={channel.id} returnTo={returnTo} />
+          <SyncChannelButton channelId={channel.id} returnTo={returnTo} syncStatus={channel.syncStatus} />
         </div>
       </header>
 
@@ -156,7 +156,7 @@ export default async function ChannelPage({ params, searchParams }: {
             videos={videos}
             emptyTitle={channel.isSaved ? "No saved uploads" : "No uploads available"}
             emptyMessage={channel.isSaved ? "Sync all to back up this channel's uploaded videos." : "YouTube did not return uploads for this channel."}
-            emptyAction={<SyncChannelButton channelId={channel.id} returnTo={returnTo} />}
+            emptyAction={<SyncChannelButton channelId={channel.id} returnTo={returnTo} syncStatus={channel.syncStatus} />}
           />
         </section>
       )}

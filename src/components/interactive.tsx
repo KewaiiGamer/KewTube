@@ -6,6 +6,7 @@ import { useActionState, useEffect, useState } from "react";
 import { saveVideoAction } from "./actions";
 import { initialActionState } from "./action-types";
 import { CheckIcon, SaveIcon, ShareIcon } from "./icons";
+import type { SyncStatus } from "@/lib/types";
 
 export function SaveButton({ videoId, returnTo, label = "Save" }: {
   videoId: string;
@@ -34,13 +35,18 @@ export function SaveButton({ videoId, returnTo, label = "Save" }: {
   );
 }
 
-export function SyncChannelButton({ channelId }: {
+export function SyncChannelButton({ channelId, syncStatus }: {
   channelId: string;
   returnTo: string;
+  syncStatus: SyncStatus;
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState(syncStatus === "syncing");
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    setPending(syncStatus === "syncing");
+  }, [syncStatus]);
 
   async function sync(): Promise<void> {
     setPending(true);
@@ -72,11 +78,10 @@ export function SyncChannelButton({ channelId }: {
 
   return (
     <div className="action-control">
-      <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending}>
-        {pending ? "Syncing all…" : message?.kind === "success" ? <CheckIcon /> : null}
-        {pending ? "Syncing all…" : message?.kind === "success" ? "Synced" : "Sync all"}
+      <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending} aria-busy={pending} title={pending ? "Channel sync already in progress" : undefined}>
+        {pending ? "Syncing…" : message?.kind === "success" ? <CheckIcon /> : null}
+        {pending ? "Syncing…" : message?.kind === "success" ? "Synced" : "Sync all"}
       </button>
-      {pending ? <span className="action-message" role="status">Syncing all channel videos…</span> : null}
       {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}
     </div>
   );

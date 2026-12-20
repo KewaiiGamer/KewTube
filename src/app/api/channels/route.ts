@@ -8,7 +8,7 @@ import {
   requiredString,
   withMemberAccess,
 } from "../../../lib/api";
-import { importChannelBackup, refreshChannelBackup } from "../../../lib/backups";
+import { getChannelBackup, importChannelBackup, refreshChannelBackup } from "../../../lib/backups";
 import { parseYouTubeUrl } from "../../../lib/url";
 
 export async function POST(request: Request): Promise<Response> {
@@ -31,6 +31,13 @@ export async function POST(request: Request): Promise<Response> {
     const channelId = body.channelId !== undefined
       ? requiredString(body, "channelId")
       : requiredString(body, "id");
+    const existing = await getChannelBackup(channelId);
+    if (existing?.syncStatus === "syncing") {
+      return NextResponse.json(
+        { error: "Channel sync is already in progress", status: "partial", channelId },
+        { status: 409 },
+      );
+    }
     const result = await refreshChannelBackup(channelId, { downloadMedia });
     return backupResultResponse(result);
   });

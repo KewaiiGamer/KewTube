@@ -8,6 +8,7 @@ vi.mock("../src/lib/backups", () => ({
   importChannelBackup: vi.fn(),
   refreshChannelBackup: vi.fn(),
   getVideoBackup: vi.fn(),
+  getChannelBackup: vi.fn(),
   deleteVideoBackup: vi.fn(),
   refreshVideoBackup: vi.fn(),
 }));
@@ -18,6 +19,7 @@ import { requireUser } from "../src/lib/auth";
 import {
   deleteVideoBackup,
   getVideoBackup,
+  getChannelBackup,
   importChannelBackup,
   importVideoBackup,
   refreshChannelBackup,
@@ -41,6 +43,7 @@ const importVideoBackupMock = vi.mocked(importVideoBackup);
 const importChannelBackupMock = vi.mocked(importChannelBackup);
 const refreshChannelBackupMock = vi.mocked(refreshChannelBackup);
 const getVideoBackupMock = vi.mocked(getVideoBackup);
+const getChannelBackupMock = vi.mocked(getChannelBackup);
 const deleteVideoBackupMock = vi.mocked(deleteVideoBackup);
 const refreshVideoBackupMock = vi.mocked(refreshVideoBackup);
 const searchYouTubeMock = vi.mocked(searchYouTube);
@@ -69,6 +72,7 @@ function context(id: string): { params: Promise<{ id: string }> } {
 beforeEach(() => {
   vi.resetAllMocks();
   requireUserMock.mockResolvedValue(member);
+  getChannelBackupMock.mockResolvedValue(null);
 });
 
 describe("application API routes", () => {
@@ -124,6 +128,13 @@ describe("application API routes", () => {
     expect(refreshChannelBackupMock).toHaveBeenCalledWith("UC123", {
       downloadMedia: false,
     });
+
+    getChannelBackupMock.mockResolvedValue({ syncStatus: "syncing" } as any);
+    const duplicate = await importChannel(postJson("http://localhost/api/channels", {
+      channelId: "UC123",
+    }));
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ error: "Channel sync is already in progress" });
   });
 
   it("gets, deletes, and refreshes a saved video", async () => {
