@@ -56,10 +56,10 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Allow Google, Discord, and GitHub OAuth settings to be configured at `/admin`; saved admin values take priority over environment defaults.
 - Track `yt-dlp` download progress in PostgreSQL, display it on saved video pages, and provide a `/downloads` page listing all media downloads.
 - Add a **Retry download** action to `/downloads` for failed, unconfigured, and queued items. Its `POST /api/videos/<id>/media` endpoint retries only media and preserves metadata and comments.
-- Add saved-channel downloaded, saved, and not-saved counters, per-video media status and request-syncing actions on channel pages, retry-all and scroll-stable downloads polling, plus a navbar notification history and `/changelog` page with date grouping and deleted-comment indicators.
+- Add paginated saved channels with downloaded, saved, and not-saved counters, per-video media status and request-syncing actions on channel pages, retry-all and scroll-stable downloads polling, plus a navbar notification history and `/changelog` page with date grouping and deleted-comment indicators.
 - Add an `/admin` dashboard with a FilePot S3 configuration form, connection testing, clear configured/not-configured status, and user management for creating/listing members and assigning roles. Only admins can access it.
 - Add `docker-compose.yml`, app and PostgreSQL Dockerfiles/configuration as needed, environment examples, and setup documentation.
-- Verify with focused tests for URL parsing and data mapping, plus build/type checks and a Docker Compose configuration check where Docker is available.
+- Verify with focused tests for URL parsing and data mapping, plus build/type checks and a Docker Compose configuration check where Docker is available. GitHub Actions runs the checks and a Docker image build on pull requests and pushes to `main`.
 
 ## Builder decisions
 

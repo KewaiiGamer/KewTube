@@ -139,7 +139,8 @@ no old spelling of a renamed thing is left.
   docker compose config   # when Docker Compose is available
   ```
 
-  There is no CI. Paste the results, with counts, into the pull request or the hand-over.
+  GitHub Actions runs these checks and a Docker image build on pull requests and pushes to `main`
+  (`.github/workflows/ci.yml`). Paste local results, with counts, into the pull request or the hand-over.
 - These checks do not exercise PostgreSQL, FilePot, `yt-dlp`, OAuth providers, or the real YouTube
   API. When you change one of those paths, try it on a running instance
   ([`docs/OPERATIONS.md`](docs/OPERATIONS.md)) or state explicitly that it was not verified. Never

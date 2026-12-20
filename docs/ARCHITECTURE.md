@@ -76,7 +76,7 @@ These rules are checked in review. No lint rule enforces them yet.
 | Path | Access | Shows |
 | --- | --- | --- |
 | `/` | member | Home: the 24 most recently saved videos |
-| `/library` | member | Up to 100 saved videos and 100 saved channels with downloaded, saved, and not-saved counters; saved video cards show new-comment notifications |
+| `/library` | member | Up to 100 saved videos and paginated saved channels (24 per page) with downloaded, saved, and not-saved counters; saved video cards show new-comment notifications |
 | `/search?q=` | member | Live YouTube search results, each with a Save button |
 | `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. Saved video cards show media status and **Request syncing** actions. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
@@ -303,6 +303,7 @@ identities, and API keys.
 ## Repository map
 
 ```
+.github/workflows/ci.yml  CI/CD tests and Docker image build
 src/
   proxy.ts                 session-cookie gate and public paths (optimistic)
   instrumentation.ts       schema initialization at server start

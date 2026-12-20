@@ -55,7 +55,7 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/session-checks.test.ts` | The proxy's public paths and redirects, `requirePageUser` and `requirePageAdmin`, a page that reads no data without a session, a check that every protected page calls a guard, and server actions that refuse an expired session |
 | `tests/downloads-list.test.tsx` | Retry and retry-all button visibility for failed, unconfigured, queued, and ready media states |
 | `tests/video-card.test.tsx` | New-comment notifications, media status visibility, and request-syncing actions on video cards |
-| `tests/saved-channels.test.ts` | Saved-channel inclusion and downloaded, saved, and not-saved counters |
+| `tests/saved-channels.test.ts` | Saved-channel inclusion, pagination, total counts, and downloaded, saved, and not-saved counters |
 | `tests/notification-list.test.tsx` | UTC date grouping for navbar and changelog entries |
 | `tests/comments.test.tsx` | Ghost label and message for comments deleted on YouTube |
 | `tests/video-player.test.tsx` | Local player selection for ready media and YouTube fallback for unavailable media |
@@ -88,7 +88,9 @@ npm run build
 docker compose config   # when Docker Compose is available
 ```
 
-There is no CI. Paste the results into the pull request or the hand-over, with the test counts.
+GitHub Actions runs the checks and a Docker image build on pull requests and pushes to `main`
+(`.github/workflows/ci.yml`). Paste local results into the pull request or the hand-over, with the
+test counts.
 List the integration paths you exercised by hand (PostgreSQL, FilePot, `yt-dlp`, OAuth, YouTube
 API) and the ones you did not.
 

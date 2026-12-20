@@ -130,7 +130,7 @@ To rebuild after application changes, run `docker compose up --build -d` again. 
 - API, quota, comment, and media failures can produce a partial import without erasing existing data.
 - `yt-dlp` downloads media with progress reporting and FFmpeg supports format merging/conversion. Successfully downloaded files are uploaded to FilePot under video-specific object keys; PostgreSQL stores object references, progress, and media status, not media bytes.
 - The `/downloads` page provides **Retry download** for failed, unconfigured, and queued items. `POST /api/videos/<id>/media` retries only the media operation and preserves metadata and comments.
-- Saved channel cards include downloaded, saved, and not-saved counters, and saved video cards show new-comment notifications.
+- Saved channel cards include downloaded, saved, and not-saved counters with pagination, and saved video cards show new-comment notifications.
 - Channel video cards show media status and a **Request syncing** action. The downloads page supports **Retry all** without resetting scroll position.
 - The navbar includes a notification bell and a top-left **Changelog** link to `/changelog`, with history grouped by date. Comments deleted on YouTube are labeled with a ghost icon.
 - Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
@@ -146,7 +146,7 @@ npm run build
 docker compose config
 ```
 
-Docker Compose configuration validation requires Docker Compose; the other commands require the local Node dependencies.
+Docker Compose configuration validation requires Docker Compose; the other commands require the local Node dependencies. GitHub Actions runs the same checks and a Docker image build on pull requests and pushes to `main` (`.github/workflows/ci.yml`).
 
 ## GitHub publication
 

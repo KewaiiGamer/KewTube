@@ -87,7 +87,7 @@
 - [ ] **Step 2:** Build reusable video cards/grids and saved-only home/library pages with useful empty states.
 - [ ] **Step 3:** Build live search results and channel pages with banners, avatars, tabs, and video grids.
 - [ ] **Step 4:** Build watch pages with local media or YouTube fallback, metadata/actions, recommendations, and saved/live comments with replies.
-- [ ] **Step 5:** Add saved-channel counters, channel media status and per-video sync actions, downloads retry-all and scroll-stable polling, navbar notification history, date-grouped changelog entries, and deleted-comment indicators.
+- [ ] **Step 5:** Add paginated saved-channel counters, channel media status and per-video sync actions, downloads retry-all and scroll-stable polling, navbar notification history, date-grouped changelog entries, and deleted-comment indicators.
 - [ ] **Step 6:** Run `npx tsc --noEmit` and `npm run build`; expected PASS.
 
 ## Task 5: Authentication and admin dashboard
@@ -116,5 +116,5 @@
 - [ ] **Step 1:** Create a standalone Next.js image with Node, Python/`yt-dlp`, FFmpeg, and a writable media download directory.
 - [ ] **Step 2:** Add PostgreSQL health checks, environment wiring, and persistent app/PostgreSQL volumes in `docker-compose.yml`.
 - [ ] **Step 3:** Document local setup, API key, FilePot admin configuration, Docker commands, backup behavior, and GitHub publication.
-- [ ] **Step 4:** Run tests, typecheck, production build, and `docker compose config` when Docker is available; report any unavailable check explicitly.
+- [ ] **Step 4:** Run tests, typecheck, production build, and `docker compose config` when Docker is available; report any unavailable check explicitly. Add the GitHub Actions CI/CD workflow in `.github/workflows/ci.yml`.
 - [ ] **Step 5:** Commit and push the completed project to `github.com/KewaiiGamer/KewTube` using the available GitHub authentication.

@@ -60,8 +60,15 @@ export async function listSavedVideos({
   }));
 }
 
-export async function listSavedChannels(limit = 100): Promise<SavedChannel[]> {
+const SAVED_CHANNEL_WHERE = `c.backed_up_at IS NOT NULL
+  OR EXISTS (
+    SELECT 1 FROM videos saved
+    WHERE saved.channel_id = c.id AND saved.backed_up_at IS NOT NULL
+  )`;
+
+export async function listSavedChannels(limit = 24, offset = 0): Promise<SavedChannel[]> {
   const safeLimit = Math.min(100, Math.max(1, Math.trunc(limit)));
+  const safeOffset = Math.max(0, Math.trunc(offset));
   const rows = await query<SavedChannelRow>(
     `SELECT c.*,
        COUNT(v.id) FILTER (WHERE v.media_status = 'ready') AS downloaded_count,
@@ -72,15 +79,11 @@ export async function listSavedChannels(limit = 100): Promise<SavedChannel[]> {
        ) AS not_saved_count
      FROM channels c
      LEFT JOIN videos v ON v.channel_id = c.id
-     WHERE c.backed_up_at IS NOT NULL
-        OR EXISTS (
-          SELECT 1 FROM videos saved
-          WHERE saved.channel_id = c.id AND saved.backed_up_at IS NOT NULL
-        )
+     WHERE ${SAVED_CHANNEL_WHERE}
      GROUP BY c.id
      ORDER BY COALESCE(c.backed_up_at, c.created_at) DESC, c.id ASC
-     LIMIT $1`,
-    [safeLimit],
+     LIMIT $1 OFFSET $2`,
+    [safeLimit, safeOffset],
   );
   return rows.map((row) => ({
     ...toChannel(row),
@@ -88,6 +91,13 @@ export async function listSavedChannels(limit = 100): Promise<SavedChannel[]> {
     savedCount: Number(row.saved_count ?? 0),
     notSavedCount: Number(row.not_saved_count ?? 0),
   }));
+}
+
+export async function countSavedChannels(): Promise<number> {
+  const rows = await query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM channels c WHERE ${SAVED_CHANNEL_WHERE}`,
+  );
+  return Number(rows[0]?.count ?? 0);
 }
 
 export async function listMediaDownloads(limit = 100): Promise<MediaDownloadItem[]> {
