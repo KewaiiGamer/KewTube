@@ -6,6 +6,8 @@ import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 
+import { Upload } from "@aws-sdk/lib-storage";
+
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -43,6 +45,9 @@ export interface FilePotConnectionResult {
   ok: boolean;
   error: string | null;
 }
+
+const MULTIPART_THRESHOLD = 8 * 1024 * 1024;
+const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -299,16 +304,32 @@ export async function downloadVideoMedia(
     const contentType = contentTypeForFile(filePath);
     objectKey = `videos/${videoId}/${basename(filePath)}`;
     const client = options.s3Client ?? createFilePotS3Client(settings);
-    await client.send(
-      new PutObjectCommand({
-        Bucket: settings.bucket,
-        Key: objectKey,
-        // Stream large videos instead of buffering the entire file in memory.
-        Body: createReadStream(filePath),
-        ContentType: contentType,
-        ContentLength: information.size,
-      }),
-    );
+    if (information.size > MULTIPART_THRESHOLD) {
+      const upload = new Upload({
+        client,
+        params: {
+          Bucket: settings.bucket,
+          Key: objectKey,
+          Body: createReadStream(filePath),
+          ContentType: contentType,
+          ContentLength: information.size,
+        },
+        partSize: MULTIPART_PART_SIZE,
+        queueSize: 2,
+        leavePartsOnError: false,
+      });
+      await upload.done();
+    } else {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: settings.bucket,
+          Key: objectKey,
+          Body: createReadStream(filePath),
+          ContentType: contentType,
+          ContentLength: information.size,
+        }),
+      );
+    }
     await recordReadyMedia(videoId, objectKey, contentType, information.size);
     return {
       videoId,
