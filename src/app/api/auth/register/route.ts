@@ -7,6 +7,7 @@ import {
   requiredString,
   withApiErrors,
 } from "@/lib/api";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { createUser } from "@/lib/users";
 
 export async function POST(request: NextRequest): Promise<Response> {
@@ -14,7 +15,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     const body = await readJsonObject(request);
     const email = requiredString(body, "email");
     const password = requiredString(body, "password");
-    if (password.length < 8) throw new ApiValidationError("Password must be at least 8 characters");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      throw new ApiValidationError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+    }
 
     try {
       await createUser(email, password, "member");

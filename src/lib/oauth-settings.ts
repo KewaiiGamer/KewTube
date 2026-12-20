@@ -21,24 +21,25 @@ function settingsKey(provider: OAuthProvider): string {
   return `oauth:${provider}`;
 }
 
-function defaultRedirectUri(provider: OAuthProvider): string {
-  const baseUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+/** The callback URL used when no explicit redirect URI is configured. */
+export function defaultRedirectUri(provider: OAuthProvider): string {
+  const baseUrl = process.env.APP_URL?.trim() || "http://localhost:3000";
   return new URL(`/api/auth/${provider}/callback`, baseUrl).toString();
 }
 
-function environmentConfig(provider: OAuthProvider, redirectUri?: string): OAuthConfig | null {
+/**
+ * Explicit settings only. An empty redirectUri means "automatic": it is
+ * resolved from APP_URL when the configuration is used, never stored.
+ */
+function environmentSettings(provider: OAuthProvider): OAuthConfig | null {
   const env = OAUTH_ENV[provider];
   const clientId = process.env[env.clientId]?.trim();
   const clientSecret = process.env[env.clientSecret]?.trim();
   if (!clientId || !clientSecret) return null;
-  return {
-    clientId,
-    clientSecret,
-    redirectUri: redirectUri || process.env[env.redirectUri]?.trim() || defaultRedirectUri(provider),
-  };
+  return { clientId, clientSecret, redirectUri: process.env[env.redirectUri]?.trim() ?? "" };
 }
 
-function storedConfig(value: unknown): OAuthConfig {
+function storedSettings(value: unknown): OAuthConfig {
   const record = typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
   const stringField = (key: string): string => typeof record[key] === "string" ? record[key] as string : "";
   return {
@@ -48,29 +49,31 @@ function storedConfig(value: unknown): OAuthConfig {
   };
 }
 
-async function storedOAuthConfig(provider: OAuthProvider): Promise<OAuthConfig | null> {
+async function storedOAuthSettings(provider: OAuthProvider): Promise<OAuthConfig | null> {
   if (!process.env.DATABASE_URL) return null;
   const rows = await query<AppSettingsRow>(
     "SELECT value FROM app_settings WHERE key = $1 LIMIT 1",
     [settingsKey(provider)],
   );
-  return rows[0] ? storedConfig(rows[0].value) : null;
+  return rows[0] ? storedSettings(rows[0].value) : null;
 }
 
-/** Admin-saved settings take priority over environment defaults. */
+/** A saved dashboard row replaces the provider's environment variables entirely. */
+async function configuredOAuthSettings(provider: OAuthProvider): Promise<OAuthConfig | null> {
+  return (await storedOAuthSettings(provider)) ?? environmentSettings(provider);
+}
+
+/** The configuration used to talk to the provider, with the redirect URI resolved. */
 export async function getOAuthConfig(
   provider: OAuthProvider,
   redirectUri?: string,
 ): Promise<OAuthConfig | null> {
-  const stored = await storedOAuthConfig(provider);
-  if (stored) {
-    if (!stored.clientId || !stored.clientSecret) return null;
-    return {
-      ...stored,
-      redirectUri: stored.redirectUri || redirectUri || defaultRedirectUri(provider),
-    };
-  }
-  return environmentConfig(provider, redirectUri);
+  const settings = await configuredOAuthSettings(provider);
+  if (!settings?.clientId || !settings.clientSecret) return null;
+  return {
+    ...settings,
+    redirectUri: settings.redirectUri || redirectUri || defaultRedirectUri(provider),
+  };
 }
 
 export async function getConfiguredOAuthProviders(): Promise<OAuthProvider[]> {
@@ -81,19 +84,24 @@ export async function getConfiguredOAuthProviders(): Promise<OAuthProvider[]> {
   return configs.filter((entry) => entry.config !== null).map((entry) => entry.provider);
 }
 
-export function toOAuthSettingsStatus(config: OAuthConfig | null): OAuthSettingsStatus {
+/** Browser-safe status: the explicit redirect URI ("" when automatic), never the secret. */
+export function toOAuthSettingsStatus(
+  provider: OAuthProvider,
+  settings: OAuthConfig | null,
+): OAuthSettingsStatus {
   return {
-    configured: Boolean(config?.clientId && config?.clientSecret),
-    clientId: config?.clientId ?? "",
-    redirectUri: config?.redirectUri ?? "",
-    hasClientSecret: Boolean(config?.clientSecret),
+    configured: Boolean(settings?.clientId && settings?.clientSecret),
+    clientId: settings?.clientId ?? "",
+    redirectUri: settings?.redirectUri ?? "",
+    defaultRedirectUri: defaultRedirectUri(provider),
+    hasClientSecret: Boolean(settings?.clientSecret),
   };
 }
 
 export async function getOAuthSettingsStatus(): Promise<Record<OAuthProvider, OAuthSettingsStatus>> {
   const entries = await Promise.all(OAUTH_PROVIDERS.map(async (provider) => [
     provider,
-    toOAuthSettingsStatus(await getOAuthConfig(provider)),
+    toOAuthSettingsStatus(provider, await configuredOAuthSettings(provider)),
   ] as const));
   return Object.fromEntries(entries) as Record<OAuthProvider, OAuthSettingsStatus>;
 }
@@ -102,7 +110,7 @@ export async function saveOAuthSettings(
   provider: OAuthProvider,
   input: OAuthSettingsInput,
 ): Promise<OAuthConfig> {
-  const current = await storedOAuthConfig(provider) ?? environmentConfig(provider) ?? {
+  const current = await storedOAuthSettings(provider) ?? environmentSettings(provider) ?? {
     clientId: "",
     clientSecret: "",
     redirectUri: "",
@@ -111,6 +119,7 @@ export async function saveOAuthSettings(
     clientId: input.clientId !== undefined ? input.clientId.trim() : current.clientId,
     // An empty secret keeps the saved secret, matching the FilePot form behavior.
     clientSecret: input.clientSecret ? input.clientSecret : current.clientSecret,
+    // An empty redirect URI is stored as "" so the provider keeps following APP_URL.
     redirectUri: input.redirectUri !== undefined ? input.redirectUri.trim() : current.redirectUri,
   };
   return withTransaction(async (tx) => {

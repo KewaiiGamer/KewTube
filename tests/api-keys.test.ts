@@ -10,7 +10,7 @@ import {
   listApiKeys,
   revokeApiKey,
 } from "../src/lib/api-keys";
-import { middleware } from "../src/middleware";
+import { proxy } from "../src/proxy";
 
 const queryMock = vi.mocked(query);
 const createdAt = new Date("2026-01-01T00:00:00Z");
@@ -94,9 +94,9 @@ describe("API key service", () => {
   });
 });
 
-describe("API key middleware", () => {
+describe("API key proxy", () => {
   it("allows a bearer API request without a session cookie", () => {
-    const response = middleware(new NextRequest("http://localhost/api/videos", {
+    const response = proxy(new NextRequest("http://localhost/api/videos", {
       headers: { Authorization: "Bearer kt_test" },
     }));
     expect(response.status).not.toBe(401);
@@ -104,7 +104,7 @@ describe("API key middleware", () => {
   });
 
   it("still rejects an API request without credentials", async () => {
-    const response = middleware(new NextRequest("http://localhost/api/videos"));
+    const response = proxy(new NextRequest("http://localhost/api/videos"));
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "Authentication required" });
   });

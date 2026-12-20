@@ -18,12 +18,12 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     NEXT_TELEMETRY_DISABLED=1 \
-    MEDIA_DOWNLOAD_DIR=/data/media \
-    TMPDIR=/data/tmp
+    MEDIA_DOWNLOAD_DIR=/data/media
 
-# yt-dlp downloads media and FFmpeg is used when formats need to be merged or
-# converted. Python and pip are installed explicitly in the runtime image.
-RUN mkdir -p /data/tmp /data/media \
+# yt-dlp downloads media into MEDIA_DOWNLOAD_DIR and FFmpeg is used when formats
+# need to be merged or converted. Python and pip are installed explicitly in the
+# runtime image.
+RUN mkdir -p /data/media \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
        ca-certificates ffmpeg python3 python3-pip \

@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import { Pool, type QueryResultRow } from "pg";
 
+import { initialAdminPasswordProblem } from "./password-policy";
+
 let pool: Pool | null = null;
 let databaseInitialization: Promise<void> | null = null;
 
@@ -217,6 +219,13 @@ async function initializeDatabase(): Promise<void> {
   if (!email || !password) return;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("ADMIN_EMAIL must be a valid email address");
+  }
+  const passwordProblem = initialAdminPasswordProblem(password);
+  if (passwordProblem) {
+    // Never create an admin with a guessable password. An admin seeded earlier
+    // keeps working, so an old .env does not break an upgraded deployment.
+    console.error(`KewTube initial administrator not seeded: ${passwordProblem}`);
+    return;
   }
 
   const passwordHash = await bcrypt.hash(password, 12);

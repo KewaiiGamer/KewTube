@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { SESSION_COOKIE_NAME, clearSessionCookie } from "@/lib/auth";
+import { SESSION_COOKIE_NAME, clearSessionCookie, shouldUseSecureCookies } from "@/lib/auth";
 import { query } from "@/lib/db";
 
 async function logout(request: NextRequest): Promise<NextResponse> {
@@ -26,7 +26,7 @@ async function logout(request: NextRequest): Promise<NextResponse> {
     response.cookies.set(SESSION_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(),
       path: "/",
       expires: new Date(0),
       maxAge: 0,

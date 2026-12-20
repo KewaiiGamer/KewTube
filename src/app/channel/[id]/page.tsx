@@ -9,6 +9,7 @@ import { listSavedVideos } from "@/components/server-content";
 import { VideoGrid } from "@/components/video-grid";
 import { savedChannelData, youtubeChannelData, youtubeVideoCard, type ChannelData, type VideoCardData } from "@/components/view-models";
 import { getChannelBackup } from "@/lib/backups";
+import { requirePageUser } from "@/lib/page-auth";
 import type { Channel } from "@/lib/types";
 import { getChannelDetails, getChannelUploads } from "@/lib/youtube";
 import type { YouTubeChannelResource } from "@/lib/types";
@@ -33,6 +34,7 @@ export default async function ChannelPage({ params, searchParams }: {
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const tab = firstParam(query.tab) === "about" ? "about" : "videos";
+  await requirePageUser(`/channel/${encodeURIComponent(id)}${tab === "about" ? "?tab=about" : ""}`);
   let savedChannel: Channel | null = null;
   let savedVideos: VideoCardData[] = [];
   let savedError: string | null = null;

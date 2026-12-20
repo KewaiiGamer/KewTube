@@ -90,7 +90,7 @@
 ## Task 5: Authentication and admin dashboard
 
 **Files:**
-- Create: `src/app/login/page.tsx`, `src/components/login-form.tsx`, `src/app/admin/page.tsx`, `src/components/admin-settings.tsx`, `src/components/user-management.tsx`, `src/app/api/auth/login/route.ts`, `src/app/api/auth/logout/route.ts`, `src/app/api/auth/session/route.ts`, `src/app/api/admin/settings/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api-keys/page.tsx`, `src/components/api-key-manager.tsx`, `src/app/api/api-keys/route.ts`, `src/app/api/api-keys/[id]/route.ts`, `src/lib/api-keys.ts`, `src/lib/settings.ts`, `src/middleware.ts`.
+- Create: `src/app/login/page.tsx`, `src/components/login-form.tsx`, `src/app/admin/page.tsx`, `src/components/admin-settings.tsx`, `src/components/user-management.tsx`, `src/app/api/auth/login/route.ts`, `src/app/api/auth/logout/route.ts`, `src/app/api/auth/session/route.ts`, `src/app/api/admin/settings/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api-keys/page.tsx`, `src/components/api-key-manager.tsx`, `src/app/api/api-keys/route.ts`, `src/app/api/api-keys/[id]/route.ts`, `src/lib/api-keys.ts`, `src/lib/settings.ts`, `src/proxy.ts`.
 
 **Interfaces:**
 - Consumes: `app_settings` and S3 helpers.

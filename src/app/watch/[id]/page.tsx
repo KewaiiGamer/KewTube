@@ -20,6 +20,7 @@ import {
 } from "@/components/view-models";
 import { getChannelBackup, getVideoBackup } from "@/lib/backups";
 import { downloadVideoMedia } from "@/lib/media";
+import { requirePageUser } from "@/lib/page-auth";
 import { getFilePotSettings, isFilePotConfigured } from "@/lib/settings";
 import type { Channel, Video, YouTubeChannelResource, YouTubeVideoResource } from "@/lib/types";
 import { getChannelDetails, getVideoCommentThreads, getVideoDetails } from "@/lib/youtube";
@@ -33,6 +34,7 @@ function errorMessage(error: unknown): string {
 
 export default async function WatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requirePageUser(`/watch/${encodeURIComponent(id)}`);
   let savedVideo: Video | null = null;
   let savedChannel: Channel | null = null;
   let savedComments: CommentData[] = [];

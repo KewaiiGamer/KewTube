@@ -9,7 +9,7 @@ accounts, upgrading, and fixing common problems. Every variable is described in
 ```sh
 git clone git@github.com:KewaiiGamer/KewTube.git && cd KewTube
 cp .env.example .env
-# Edit .env: YOUTUBE_API_KEY, ADMIN_EMAIL, ADMIN_PASSWORD, APP_URL, and add
+# Edit .env: YOUTUBE_API_KEY, APP_URL, ADMIN_EMAIL, ADMIN_PASSWORD (8 characters or more), and
 # POSTGRES_PASSWORD=<strong password> (for example from `openssl rand -hex 24`).
 docker compose up --build -d
 docker compose ps
@@ -30,7 +30,9 @@ existing S3-compatible service that the app reaches by URL.
 
 ### First setup
 
-1. Open `APP_URL` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+1. Open `APP_URL` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If the sign-in fails, look
+   for `KewTube initial administrator not seeded` in `docker compose logs app`
+   ([Troubleshooting](#troubleshooting)).
 2. Open **Admin** (`/admin`), then **FilePot**: enter the endpoint, bucket, region, access key,
    secret key, and path-style setting. Select **Test connection**, then **Save**. Field rules are in
    [CONFIGURATION.md](CONFIGURATION.md#filepot-s3).
@@ -49,7 +51,7 @@ existing S3-compatible service that the app reaches by URL.
 | Volume | Mounted at | Holds |
 | --- | --- | --- |
 | `postgres_data` | `/var/lib/postgresql/data` in `db` | Everything KewTube saves except media |
-| `app_data` | `/data` in `app` | `/data/tmp`, the temporary space for downloads in progress. `/data/media` is created but unused |
+| `app_data` | `/data` in `app` | `/data/media` (`MEDIA_DOWNLOAD_DIR`), the space for downloads in progress |
 
 `docker compose down` keeps both volumes. `docker compose down -v` **deletes the database**. Media
 files stay in FilePot, but nothing in KewTube points to them any more.
@@ -77,10 +79,10 @@ tools. Also keep a copy of `.env`.
 Put KewTube behind a TLS-terminating proxy, and then:
 
 1. Set `APP_URL=https://tube.example.com` and run `docker compose up -d`. Session cookies become
-   `Secure`, and the default OAuth callbacks switch to the public URL.
-2. Update the callback URL at every OAuth provider, and in the dashboard if a redirect URI is saved
-   there ([CONFIGURATION.md](CONFIGURATION.md#oauth-providers)). Also update `GOOGLE_REDIRECT_URI`,
-   which `.env.example` sets to localhost.
+   `Secure`, and the automatic OAuth callbacks switch to the public URL.
+2. Register the new callback URL with every OAuth provider. A provider with an explicit redirect URI
+   (in the dashboard, or `<PROVIDER>_REDIRECT_URI` in `.env`) keeps that URL: update it or clear it
+   so that it follows `APP_URL` ([CONFIGURATION.md](CONFIGURATION.md#oauth-providers)).
 3. Give the proxy a long read timeout. Saving a video waits for `yt-dlp` and the FilePot upload
    before the request returns.
 4. Keep port 3000 away from the internet: firewall it, or bind the published port to
@@ -121,11 +123,11 @@ download media:
 
 - **Following progress.** **Downloads** lists every video with its media status, percentage, and
   the last `yt-dlp` progress line. The watch page of a saved video shows the same bar.
-- **Disk.** Each download goes to `/data/tmp/kewtube-media-XXXXXX` and is removed after the upload,
+- **Disk.** Each download goes to `/data/media/kewtube-media-XXXXXX` and is removed after the upload,
   whether it succeeded or not. Leave room for about twice the largest video, because the separate
   streams and the merged file exist at the same time. Leftovers from a crash can be removed while no
   download is running:
-  `docker compose exec app sh -c 'rm -rf /data/tmp/kewtube-media-*'`.
+  `docker compose exec app sh -c 'rm -rf /data/media/kewtube-media-*'`.
 - **Retrying.** Failed downloads, and downloads interrupted by a restart (left as `pending` or
   `downloading`), are not retried automatically. To retry one, refresh the video while signed in.
   For example, run this from the browser console on any KewTube page:
@@ -155,7 +157,9 @@ Run SQL with `docker compose exec db psql -U postgres -d kewtube`.
 - **Roles.** Admins create users and switch roles between `admin` and `member` at `/admin`. The last
   admin cannot be demoted. The `ADMIN_EMAIL` account is made admin again on every start.
 - **Reset the admin password.** `ADMIN_PASSWORD` is applied only to an account without a password.
-  To reset the password, clear it and restart so that the seed sets it again:
+  To reset the password, clear it and restart so that the seed sets it again. Do this also for an
+  admin created with `change-me-before-first-start`, the placeholder that older copies of
+  `.env.example` used:
 
   ```sh
   # Optionally set a new ADMIN_PASSWORD in .env first. Use your ADMIN_EMAIL below.
@@ -191,6 +195,7 @@ Members can search, import, save, refresh, and delete backups. For a private ins
 | Message | Meaning |
 | --- | --- |
 | `KewTube database initialization failed` | Schema creation or the admin seed failed at startup. The error follows |
+| `KewTube initial administrator not seeded: …` | `ADMIN_PASSWORD` is shorter than 8 characters or is the example placeholder. Nothing else is affected |
 | `OAuth <provider> callback failed` | The token exchange, the profile request, or account linking failed. The user sees `oauth_failed` |
 | `FilePot settings request failed`, `User management request failed` | An unexpected error in the admin dashboard API |
 | `Unable to retry media download for <id>` | The background download started from the watch page threw an error |
@@ -207,6 +212,10 @@ On startup, the server creates missing tables and adds missing columns
 (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`). Migrations are additive only, so older
 code keeps working with a newer schema if you need to roll back. Dump the database before you
 upgrade.
+
+Compare your `.env` with `.env.example` after an upgrade. `.env.example` no longer ships a default
+administrator: if your admin was created with `change-me-before-first-start`,
+[reset its password](#accounts).
 
 ## Host install (no Docker)
 
@@ -233,19 +242,22 @@ ExecStart=/usr/bin/node server.js
 Restart=on-failure
 ```
 
-Downloads use the system temporary directory unless `TMPDIR` points somewhere else.
+Downloads go to the system temporary directory unless `MEDIA_DOWNLOAD_DIR` names another
+directory, which the server user must be able to create and write.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Every page redirects to `/login`, or signing in loops | The session cookie is `Secure` but the site is opened over plain HTTP (for example, `APP_URL` is `https:` but you used `http://host:3000`). Open the app at `APP_URL`, or set `APP_URL` to the URL you actually use and run `docker compose up -d` |
+| Every page redirects to `/login`, or signing in loops | The session cookie is `Secure` but the site is opened over plain HTTP (for example, `APP_URL` is `https:` but you used `http://host:3000`, or `COOKIE_SECURE=true`). Open the app at `APP_URL`, or set `APP_URL` to the URL you actually use and run `docker compose up -d` |
 | API requests return `401` with a key | The key is revoked, its user was deleted, or the request does not use `Authorization: Bearer <key>` |
 | The admin password does not work after you changed `ADMIN_PASSWORD` | An existing password is never replaced. See [Reset the admin password](#accounts) |
+| Signing in as `ADMIN_EMAIL` fails on a new install | Both `ADMIN_EMAIL` and `ADMIN_PASSWORD` must be set, and the log shows `KewTube initial administrator not seeded` when the password is too short or is the example placeholder. Fix `.env` and run `docker compose up -d` |
+| A page or action says the session expired, or sends you to `/login` although you were signed in | The session expired, was deleted, or the cookie does not match a session. Sign in again |
 | Every request fails with `DATABASE_URL is required to connect to PostgreSQL` | `DATABASE_URL` is missing (host install) |
 | Log shows `ADMIN_EMAIL must be a valid email address` | Fix `ADMIN_EMAIL` and restart. Until then, every database request fails |
 | An OAuth button is missing on `/login` | The provider has no client ID or no secret. A saved dashboard row overrides `.env`, so a provider saved with an empty client ID stays disabled |
-| The provider reports a redirect URI mismatch | The callback URL registered with the provider differs from the one KewTube sends. That URL comes from the dashboard field, then `<PROVIDER>_REDIRECT_URI`, then `APP_URL` |
+| The provider reports a redirect URI mismatch | The callback URL registered with the provider differs from the one KewTube sends, which the dashboard shows under **Redirect URI**. It is the dashboard field when set, then `<PROVIDER>_REDIRECT_URI` for a provider never saved in the dashboard, then `<APP_URL>/api/auth/<provider>/callback` |
 | `/login?error=oauth_state_mismatch` | More than 10 minutes passed, or the flow started on a different host than the callback (for example `localhost` versus `127.0.0.1`), so the state cookie was not sent. Start from `APP_URL` |
 | `/login?error=oauth_failed` | The provider refused, or linking failed. The server log has the reason, for example `This email is already linked to a different github account` |
 | `YOUTUBE_API_KEY or YOUTUBE_OAUTH_ACCESS_TOKEN is required…` | Set `YOUTUBE_API_KEY` in `.env` and run `docker compose up -d` |

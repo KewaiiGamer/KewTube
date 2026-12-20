@@ -75,7 +75,10 @@ export interface OAuthSettingsInput {
 export interface OAuthSettingsStatus {
   configured: boolean;
   clientId: string;
+  /** The explicit redirect URI, or "" when it follows APP_URL. */
   redirectUri: string;
+  /** The callback URL derived from APP_URL, used when redirectUri is empty. */
+  defaultRedirectUri: string;
   hasClientSecret: boolean;
 }
 

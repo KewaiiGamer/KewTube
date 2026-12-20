@@ -46,6 +46,7 @@ function ProviderCard({ provider, label, initial }: {
       const data = await response.json().catch(() => ({})) as OAuthSettingsStatus & { error?: string };
       if (!response.ok) throw new Error(data.error || "Unable to save OAuth settings");
       setStatus(data);
+      setRedirectUri(data.redirectUri);
       setClientSecret("");
       setNotice("Saved. Admin settings now take priority over .env.");
     } catch (error) {
@@ -67,7 +68,10 @@ function ProviderCard({ provider, label, initial }: {
           <input type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} style={inputStyle} placeholder={status.hasClientSecret ? "Saved secret (leave blank to keep)" : "Client secret"} autoComplete="new-password" />
         </label>
         <label style={{ display: "grid", gap: 6, fontSize: 14 }}>Redirect URI
-          <input value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} style={inputStyle} placeholder={`https://your-domain.com/api/auth/${provider}/callback`} />
+          <input value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} style={inputStyle} placeholder={`Automatic: ${status.defaultRedirectUri}`} />
+          <span style={{ color: "var(--muted)", fontSize: 13 }}>
+            Leave empty to follow APP_URL. Register this callback URL with {label}: <code>{redirectUri.trim() || status.defaultRedirectUri}</code>
+          </span>
         </label>
         <button type="submit" disabled={saving} style={{ padding: "9px 16px", border: 0, borderRadius: 6, background: "var(--primary)", color: "var(--primary-foreground)", font: "inherit", cursor: "pointer" }}>
           {saving ? "Saving…" : `Save ${label}`}
@@ -84,7 +88,7 @@ export function OAuthSettings({ initialSettings }: {
   return (
     <section style={{ marginBottom: 32 }}>
       <h2>OAuth providers</h2>
-      <p style={{ color: "var(--muted)" }}>Admin settings override environment variables. Use the public HTTPS callback URL for production.</p>
+      <p style={{ color: "var(--muted)" }}>A saved provider ignores its environment variables. With an empty redirect URI, the callback URL follows APP_URL; set APP_URL to the public HTTPS URL in production.</p>
       <div className="oauth-provider-grid">
         {PROVIDERS.map((provider) => <ProviderCard key={provider.id} provider={provider.id} label={provider.label} initial={initialSettings[provider.id]} />)}
       </div>

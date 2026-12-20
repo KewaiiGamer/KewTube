@@ -5,6 +5,7 @@ import { SaveButton } from "@/components/interactive";
 import { EmptyState } from "@/components/empty-state";
 import { formatCount, formatDate, formatDuration, youtubeChannelUrl, youtubeWatchUrl } from "@/components/format";
 import { ExternalLinkIcon } from "@/components/icons";
+import { requirePageUser } from "@/lib/page-auth";
 import { searchYouTube } from "@/lib/youtube";
 import type { YouTubeChannelResource, YouTubeSearchResult, YouTubeVideoResource } from "@/lib/types";
 
@@ -89,6 +90,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const type = requestedType === "video" || requestedType === "channel" ? requestedType : "all";
   const pageToken = firstParam(params.pageToken) || undefined;
   const currentHref = searchHref(query, type, pageToken);
+  await requirePageUser(query ? currentHref : "/search");
 
   if (!query) {
     return (

@@ -31,8 +31,11 @@ services:
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
       YOUTUBE_OAUTH_ACCESS_TOKEN: ${YOUTUBE_OAUTH_ACCESS_TOKEN:-}
       APP_URL: ${APP_URL:-http://localhost:3000}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-before-first-start}
+      # Empty means automatic: Secure cookies when APP_URL uses https.
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      # No default administrator: nothing is seeded until both are set in .env.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
@@ -48,8 +51,7 @@ services:
       FILEPOT_ACCESS_KEY: ${FILEPOT_ACCESS_KEY:-}
       FILEPOT_SECRET_KEY: ${FILEPOT_SECRET_KEY:-}
       FILEPOT_PATH_STYLE: ${FILEPOT_PATH_STYLE:-true}
-      # The media helper uses the OS temporary directory for downloads.
-      TMPDIR: /data/tmp
+      # In-progress yt-dlp downloads, on the app_data volume.
       MEDIA_DOWNLOAD_DIR: /data/media
     ports:
       - "3000:3000"
