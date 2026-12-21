@@ -111,7 +111,7 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 | `/api/channels` | POST | member | `{ url }` imports a channel, and `{ channelId }` (or `{ id }`) refreshes a saved one. `downloadMedia` defaults to `false` |
 | `/api/media/<id>` | GET | member | Streams the FilePot object, forwarding `Range` (`206` for partial content). Returns `404` when the media is not ready |
 | `/api/downloads` | GET | member | `{ downloads }`: the same list as `/downloads` |
-| `/api/notifications` | GET | member | `{ notifications }`: merged backup-job and event history, newest first |
+| `/api/notifications` | GET | member | `{ notifications }`: merged backup-job and event history, newest first. Returns `401` without authentication |
 | `/api/api-keys` | GET, POST | session cookie | GET lists the current user's active keys without token hashes. POST `{ name }` creates a key and returns it with its raw `token` once; `201` on success, `400` for invalid input. Bearer-only requests return `401` |
 | `/api/api-keys/<id>` | DELETE | session cookie | Revokes one of the current user's keys. Returns `200`, `404` when not found or owned by another user, `400` for an invalid ID, and `401` for bearer-only requests |
 | `/api/jobs/<id>` | GET | member | Returns a backup job's status, error, and timestamps for finished-job lookup; media progress is polled through the media/download endpoints; `404` when missing and `400` for an invalid ID |
@@ -344,6 +344,7 @@ src/
     app-url.ts             public application URL resolution for redirects
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
     api-keys.ts            hashed bearer tokens and API-key lifecycle
+    images.d.ts            image module declarations for clean CI checkouts
     notifications.ts       notification event persistence and reads
     notification-history.ts merged backup-job and event history
     page-auth.ts           session checks for pages

@@ -60,6 +60,7 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/comments.test.tsx` | Ghost label and message for comments deleted on YouTube |
 | `tests/video-player.test.tsx` | Local player selection for ready media and YouTube fallback for unavailable media |
 | `tests/notifications.test.ts` | Notification event persistence and resource links |
+| `tests/notification-events.test.ts` | Backup event ordering, summary events, deletion clearing, and backup-job query limits |
 | `tests/notification-routes.test.ts` | Merged notification history and authentication |
 | `tests/logout.test.ts` | Logout and proxy login redirects use `APP_URL` instead of the container request host, with request-URL fallback |
 | `tests/oauth-settings.test.ts` | OAuth settings precedence: environment versus saved row, the automatic redirect URI that follows `APP_URL`, explicit overrides, and a status without secrets |

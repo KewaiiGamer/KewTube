@@ -18,5 +18,6 @@ describe("NotificationList date groups", () => {
     expect(html.indexOf("December 20, 2026")).toBeLessThan(html.indexOf("December 19, 2026"));
     expect(html).toContain("New comment");
     expect(html).toContain("Sync completed");
+    expect(html).toContain("UTC");
   });
 });

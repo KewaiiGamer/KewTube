@@ -22,7 +22,6 @@ export interface VideoCardData {
   channelAvatarUrl: string | null;
   syncStatus: SyncStatus | null;
   commentCount?: number | null;
-  latestCommentAt?: Date | string | null;
   mediaStatus?: MediaStatus | null;
   mediaProgress?: number | null;
   mediaProgressDetail?: string | null;

@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { useId } from "react";
 
-import { formatDate } from "./format";
 import type { NotificationItem } from "@/lib/types";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   dateStyle: "long",
   timeZone: "UTC",
+});
+const timeFormatter = new Intl.DateTimeFormat("en-US", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
 });
 
 function dateKey(value: string): string {
@@ -45,7 +50,7 @@ export function NotificationList({ items, onSelect }: {
                     <Link href={item.href} onClick={onSelect}>{item.message}</Link>
                   ) : <span>{item.message}</span>}
                   <span className="notification-item__meta">
-                    <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+                    <time dateTime={item.createdAt}>{timeFormatter.format(new Date(item.createdAt))}</time>
                     {item.status ? <span className="notification-item__status">{item.status}</span> : null}
                   </span>
                 </div>

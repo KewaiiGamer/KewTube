@@ -91,7 +91,7 @@ export function SyncChannelButton({ channelId, syncStatus }: {
   return (
     <div className="action-control">
       <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending} aria-busy={pending} title={pending ? "Channel sync already in progress" : undefined}>
-        {pending ? "Syncing…" : message?.kind === "success" ? <CheckIcon /> : null}
+        {pending ? null : message?.kind === "success" ? <CheckIcon /> : null}
         {pending ? "Syncing…" : message?.kind === "success" ? "Synced" : "Sync all"}
       </button>
       {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}
@@ -135,7 +135,7 @@ export function SyncVideoButton({ videoId }: { videoId: string }) {
   return (
     <div className="action-control">
       <button className="button button--secondary button--small" type="button" onClick={sync} disabled={pending} aria-busy={pending}>
-        {pending ? "Syncing…" : message?.kind === "success" ? <CheckIcon /> : null}
+        {pending ? null : message?.kind === "success" ? <CheckIcon /> : null}
         {pending ? "Syncing…" : message?.kind === "success" ? "Synced" : "Request syncing"}
       </button>
       {message ? <span className={`action-message action-message--${message.kind}`} role="status">{message.text}</span> : null}

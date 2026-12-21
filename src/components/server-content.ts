@@ -33,17 +33,17 @@ export async function listSavedVideos({
     channel_title: string | null;
     channel_avatar_url: string | null;
     comment_count: string | number | null;
-    latest_comment_at: Date | string | null;
   }>(
     `SELECT v.*, c.title AS channel_title, c.avatar_url AS channel_avatar_url,
-       comment_stats.comment_count, comment_stats.latest_comment_at
+       comment_stats.comment_count
      FROM videos v
      LEFT JOIN channels c ON c.id = v.channel_id
-     LEFT JOIN (
-       SELECT video_id, COUNT(*) AS comment_count,
-         MAX(COALESCE(published_at, created_at)) AS latest_comment_at
-       FROM comments GROUP BY video_id
-     ) comment_stats ON comment_stats.video_id = v.id
+     LEFT JOIN LATERAL (
+       SELECT COUNT(*) AS comment_count
+       FROM comments cm
+       WHERE cm.video_id = v.id
+         AND cm.created_at > COALESCE(v.last_synced_at, v.backed_up_at, v.created_at)
+     ) comment_stats ON TRUE
      WHERE ${conditions.join(" AND ")}
      ORDER BY COALESCE(v.backed_up_at, v.created_at) DESC, v.id ASC
      LIMIT $${params.length}`,
@@ -52,7 +52,6 @@ export async function listSavedVideos({
   return rows.map((row) => ({
     ...savedVideoCard(toVideo(row), row.channel_title, row.channel_avatar_url),
     commentCount: Number(row.comment_count ?? 0),
-    latestCommentAt: row.latest_comment_at ?? null,
     mediaStatus: row.media_status,
     mediaProgress: row.media_progress,
     mediaProgressDetail: row.media_progress_detail,

@@ -35,7 +35,7 @@ function syncNotification(job: BackupJob): NotificationItem {
 export async function getNotificationHistory(limit = 50): Promise<NotificationItem[]> {
   const safeLimit = Math.min(100, Math.max(1, Math.trunc(limit)));
   const [jobs, events] = await Promise.all([
-    listBackupJobs(),
+    listBackupJobs({ limit: safeLimit }),
     listNotifications(safeLimit),
   ]);
   return [...jobs.slice(0, safeLimit).map(syncNotification), ...events]

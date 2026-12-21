@@ -19,7 +19,6 @@ function video(commentCount: number | null): VideoCardData {
     channelAvatarUrl: null,
     syncStatus: null,
     commentCount,
-    latestCommentAt: null,
   };
 }
 

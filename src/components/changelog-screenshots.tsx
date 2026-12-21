@@ -27,7 +27,7 @@ export function ChangelogScreenshots() {
     <section className="changelog-screenshots" aria-labelledby="changelog-screenshots-heading">
       <div className="section-heading">
         <h2 id="changelog-screenshots-heading">Screenshots</h2>
-        <span>API key management evidence</span>
+        <span>Feature screenshots</span>
       </div>
       <div className="changelog-screenshots__grid">
         {screenshots.map((screenshot) => (

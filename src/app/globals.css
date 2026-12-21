@@ -476,7 +476,7 @@ input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visibl
 .oauth-provider-card code { overflow-wrap: anywhere; }
 .oauth-provider-card h3 { margin: 0 0 6px; }
 .oauth-provider-card__status { color: var(--muted); font-size: 13px; }
-.download-list { display: grid; gap: 16px; overflow-anchor: none; }
+.download-list { display: grid; gap: 16px; }
 .download-list__toolbar { display: flex; justify-content: flex-end; }
 .download-item { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 16px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .download-item__thumbnail { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: var(--secondary); color: var(--muted); }
@@ -553,4 +553,5 @@ input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visibl
 @media (max-width: 760px) {
   .masthead__changelog { width: 36px; padding: 0; }
   .masthead__changelog span { display: none; }
+  .notification-panel { position: fixed; top: calc(var(--masthead-height) + 8px); left: 12px; right: 12px; width: auto; max-height: calc(100vh - var(--masthead-height) - 24px); }
 }

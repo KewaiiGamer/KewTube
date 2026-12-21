@@ -15,15 +15,16 @@ export function DownloadsList({ initialDownloads }: { initialDownloads: MediaDow
   const [downloads, setDownloads] = useState(initialDownloads);
   const [retrying, setRetrying] = useState<Set<string>>(new Set());
   const [retryingAll, setRetryingAll] = useState(false);
+  const [retryProgress, setRetryProgress] = useState<{ completed: number; total: number } | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const scrollPosition = useRef<number | null>(null);
 
   const refreshDownloads = useCallback(async () => {
-    const scrollY = window.scrollY;
     try {
       const response = await fetch("/api/downloads", { cache: "no-store" });
       if (!response.ok) return;
       const data = await response.json() as { downloads: MediaDownloadItem[] };
+      const scrollY = window.scrollY;
       setDownloads((current) => {
         if (JSON.stringify(current) === JSON.stringify(data.downloads)) return current;
         scrollPosition.current = scrollY;
@@ -74,6 +75,7 @@ export function DownloadsList({ initialDownloads }: { initialDownloads: MediaDow
     const targets = downloads.filter((item) => canRetry(item.mediaStatus));
     if (targets.length === 0 || retryingAll) return;
     setRetryingAll(true);
+    setRetryProgress({ completed: 0, total: targets.length });
     setNotice(null);
     const failures: string[] = [];
     try {
@@ -85,6 +87,7 @@ export function DownloadsList({ initialDownloads }: { initialDownloads: MediaDow
         } catch (error) {
           failures.push(error instanceof Error ? error.message : `Unable to retry ${item.title}`);
         }
+        setRetryProgress((current) => current ? { ...current, completed: current.completed + 1 } : current);
       }
       await refreshDownloads();
       setNotice(failures.length > 0
@@ -94,6 +97,7 @@ export function DownloadsList({ initialDownloads }: { initialDownloads: MediaDow
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Unable to retry downloads" });
     } finally {
       setRetryingAll(false);
+      setRetryProgress(null);
     }
   }
 
@@ -109,7 +113,9 @@ export function DownloadsList({ initialDownloads }: { initialDownloads: MediaDow
             disabled={retryingAll || retrying.size > 0 || retryableCount === 0}
             onClick={retryAll}
           >
-            {retryingAll ? "Retrying all…" : `Retry all${retryableCount > 0 ? ` (${retryableCount})` : ""}`}
+            {retryingAll && retryProgress
+              ? `Retrying all… ${retryProgress.completed}/${retryProgress.total}`
+              : `Retry all${retryableCount > 0 ? ` (${retryableCount})` : ""}`}
           </button>
         </div>
       ) : null}
