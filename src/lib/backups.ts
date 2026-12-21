@@ -2,6 +2,7 @@ import "server-only";
 
 import { query, withTransaction, type TransactionQuery } from "./db";
 import { deleteMediaObject, downloadVideoMedia, type DownloadVideoMediaOptions } from "./media";
+import { recordActivityEvent } from "./activity";
 import { recordNotification } from "./notifications";
 import { parseYouTubeUrlOrThrow, type YouTubeUrlResult } from "./url";
 import {
@@ -317,8 +318,8 @@ async function upsertChannelResource(
   channel: YouTubeChannelResource,
   status: SyncStatus = "synced",
 ): Promise<void> {
-  const existing = await tx<{ description: string | null; backed_up_at: Date | null }>(
-    "SELECT description, backed_up_at FROM channels WHERE id = $1 LIMIT 1",
+  const existing = await tx<{ description: string | null; backed_up_at: Date | null; subscriber_count: DatabaseBigInt | null }>(
+    "SELECT description, backed_up_at, subscriber_count FROM channels WHERE id = $1 LIMIT 1",
     [channel.id],
   );
   const previous = existing[0];
@@ -386,14 +387,25 @@ async function upsertChannelResource(
       status,
     ],
   );
+  const previousSubscribers = Number(previous?.subscriber_count ?? 0);
+  const nextSubscribers = channel.subscriberCount ?? previousSubscribers;
+  const subscriberDelta = Math.max(0, nextSubscribers - previousSubscribers);
+  if (subscriberDelta > 0) {
+    await recordActivityEvent(tx, {
+      type: "subscriber_changed",
+      resourceId: channel.id,
+      message: `${subscriberDelta} new subscribers on ${channel.title || channel.id}`,
+      value: subscriberDelta,
+    });
+  }
 }
 
 async function upsertVideoResource(
   tx: TransactionQuery,
   video: YouTubeVideoResource,
 ): Promise<boolean> {
-  const existing = await tx<{ description: string | null; backed_up_at: Date | null }>(
-    "SELECT description, backed_up_at FROM videos WHERE id = $1 LIMIT 1",
+  const existing = await tx<{ description: string | null; backed_up_at: Date | null; like_count: DatabaseBigInt | null }>(
+    "SELECT description, backed_up_at, like_count FROM videos WHERE id = $1 LIMIT 1",
     [video.id],
   );
   const previous = existing[0];
@@ -446,6 +458,17 @@ async function upsertVideoResource(
       JSON.stringify(video.raw ?? {}),
     ],
   );
+  const previousLikes = Number(previous?.like_count ?? 0);
+  const nextLikes = video.likeCount ?? previousLikes;
+  const likeDelta = Math.max(0, nextLikes - previousLikes);
+  if (likeDelta > 0) {
+    await recordActivityEvent(tx, {
+      type: "like_changed",
+      resourceId: video.id,
+      message: `${likeDelta} new likes on ${video.title || video.id}`,
+      value: likeDelta,
+    });
+  }
   return !previous?.backed_up_at;
 }
 
@@ -678,12 +701,22 @@ async function backupCommentPages(
   if (!complete) return;
 
   await markDeletedComments(videoId, seenCommentIds, recordEvents, videoTitle);
-  if (recordEvents && newCommentCount > 0) {
-    await withTransaction((tx) => recordNotification(tx, {
-      type: "comment_added",
-      message: `${newCommentCount} new comments on ${videoTitle || videoId}`,
-      videoId,
-    }));
+  if (newCommentCount > 0) {
+    await withTransaction(async (tx) => {
+      if (recordEvents) {
+        await recordNotification(tx, {
+          type: "comment_added",
+          message: `${newCommentCount} new comments on ${videoTitle || videoId}`,
+          videoId,
+        });
+      }
+      await recordActivityEvent(tx, {
+        type: "comment_added",
+        resourceId: videoId,
+        message: `${newCommentCount} new comments on ${videoTitle || videoId}`,
+        value: newCommentCount,
+      });
+    });
   }
 }
 

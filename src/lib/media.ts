@@ -18,6 +18,7 @@ import {
 } from "@aws-sdk/client-s3";
 
 import { getCurrentUser } from "./auth";
+import { recordActivityEvent } from "./activity";
 import { query } from "./db";
 import { getOAuthAccessToken } from "./oauth-tokens";
 import { getFilePotSettings, isFilePotConfigured } from "./settings";
@@ -331,6 +332,11 @@ export async function downloadVideoMedia(
       );
     }
     await recordReadyMedia(videoId, objectKey, contentType, information.size);
+    await recordActivityEvent(query, {
+      type: "video_downloaded",
+      resourceId: videoId,
+      message: `Downloaded ${videoId}`,
+    });
     return {
       videoId,
       status: "ready",
@@ -342,6 +348,11 @@ export async function downloadVideoMedia(
   } catch (error) {
     const message = await describeS3Error(error);
     await recordMediaStatus(videoId, "failed", message);
+    await recordActivityEvent(query, {
+      type: "download_failed",
+      resourceId: videoId,
+      message,
+    });
     return {
       videoId,
       status: "failed",

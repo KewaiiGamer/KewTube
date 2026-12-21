@@ -7,7 +7,8 @@ import { useCallback, useState, type ComponentType, type ReactNode, type SVGProp
 import { ImportDialog } from "./import-dialog";
 import { NotificationBell } from "./notification-bell";
 import {
-  ChangelogIcon,
+  ActivityIcon,
+  PatchNotesIcon,
   CompassIcon,
   DownloadIcon,
   HomeIcon,
@@ -26,6 +27,7 @@ const navItems: { href: string; label: string; icon: ComponentType<SVGProps<SVGS
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/library", label: "Library", icon: LibraryIcon },
   { href: "/downloads", label: "Downloads", icon: DownloadIcon },
+  { href: "/activity", label: "Activity log", icon: ActivityIcon },
   { href: "/search", label: "Search", icon: CompassIcon },
   { href: "/api-keys", label: "API keys", icon: KeyIcon },
 ];
@@ -68,8 +70,8 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
             <span>KewTube</span>
           </Link>
           {user ? (
-            <Link className="button button--secondary masthead__changelog" href="/changelog">
-              <ChangelogIcon /><span>Changelog</span>
+            <Link className="button button--secondary masthead__patch-notes" href="/patch-notes">
+              <PatchNotesIcon /><span>Patch notes</span>
             </Link>
           ) : null}
         </div>

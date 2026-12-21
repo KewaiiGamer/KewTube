@@ -33,12 +33,12 @@ flowchart TB
 | Component | Where | Responsibility |
 | --- | --- | --- |
 | Pages | `src/app/**/page.tsx`, `src/app/layout.tsx` | Server-rendered pages ([table below](#pages)). The root layout loads the current user and wraps every page in the app shell. Every page is `force-dynamic` |
-| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, notifications, changelog, admin, account), the guide (Home, Library, Downloads, Search, API keys, and Admin for admins), and the mobile navigation |
+| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, notifications, patch notes, admin, account), the guide (Home, Library, Downloads, Activity log, Search, API keys, and Admin for admins), and the mobile navigation |
 | Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one validates the session first and revalidates `/` and `/library` afterwards |
 | Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels with media/sync counters, saved comments with deletion state, comment notifications, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
 | Client components | `src/components/*.tsx` with `"use client"` | Login, registration, admin forms, the video player, media progress, and the downloads list. They call only KewTube's own `/api/*` routes or server actions |
 | API key manager | `src/components/api-key-manager.tsx` | Member API-key creation, one-time token display, listing, copying, and revocation |
-| Notification UI | `src/components/notification-bell.tsx`, `notification-list.tsx`, `changelog-screenshots.tsx` | Navbar notification history, date-grouped entries, and the changelog screenshot gallery |
+| Notification UI | `src/components/notification-bell.tsx`, `notification-list.tsx`, `patch-note-list.tsx`, `patch-note-screenshots.ts`, `activity-chart.tsx` | Navbar notification history, GitHub patch notes with feature screenshots, and activity metric graphs |
 | Proxy | `src/proxy.ts` | The Next.js proxy (formerly middleware), on the Node runtime. Lets public paths and bearer-token API requests through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
 | Startup | `src/instrumentation.ts` | On the Node runtime, with `DATABASE_URL` set, runs `ensureDatabase()` once. A failure is logged (`KewTube database initialization failed`) and does not stop the server |
 | API helpers | `src/lib/api.ts` | `withMemberAccess` (session or API-key authentication), `withSessionAccess` (session-only management), `withApiErrors`, JSON body readers, and `backupResultResponse`. Errors map to statuses: `AuthError` to `401`/`403`, validation and URL errors to `400`, YouTube `400`/`404` passed through, anything else to `500`, always as `{ "error": "…" }` |
@@ -81,7 +81,8 @@ These rules are checked in review. No lint rule enforces them yet.
 | `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. Saved video cards show media status and **Request syncing** actions. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
 | `/downloads` | member | Up to 200 videos with their media status and progress bars, retry actions, and retry-all support. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s without resetting scroll |
-| `/changelog` | member | Date-grouped sync, comment, description, and new-video history, plus screenshot evidence |
+| `/patch-notes` | member | GitHub project patch notes grouped by date with screenshots for relevant features. `/changelog` redirects here |
+| `/activity` | member | Recent download/error/comment/like/subscriber logs and day/month metric graphs |
 | `/api-keys` | member (session cookie) | Create, copy once, list, and revoke API keys for programmatic access |
 | `/login` | public | Email and password form, plus a button for each configured OAuth provider |
 | `/register` | public | Member registration (email and a password of at least 8 characters) |
@@ -291,7 +292,8 @@ KewTube data.
 | `videos` | Video metadata, view, like, and dislike counts, the `media_*` columns (status, object key, content type, size, error, progress, progress detail, updated at), `sync_status`, the raw API JSON, and `backed_up_at` |
 | `comments` | Top-level comments and replies (`parent_id`), raw API JSON, and `deleted_at` for YouTube deletions |
 | `backup_jobs` | One row per import or refresh: video or channel, `status` (`running`, `completed`, `partial`, `failed`), first error, start and finish times |
-| `notifications` | Persistent comment, deletion, description-change, and new-video events used by the navbar and changelog |
+| `notifications` | Persistent comment, deletion, description-change, and new-video events used by the navbar and patch notes |
+| `activity_events` | Time-series download, error, like, comment, and subscriber activity used by the activity log graphs |
 | `app_settings` | Key to JSON: `filepot_s3`, `oauth:google`, `oauth:discord`, `oauth:github` |
 | `schema_migrations` | The applied schema version (`1`) |
 
@@ -310,7 +312,7 @@ src/
   app/
     layout.tsx             root layout: current user and app shell
     page.tsx               home (saved feed)
-    library/ search/ channel/[id]/ watch/[id]/ downloads/ api-keys/ changelog/ login/ register/ admin/
+    library/ search/ channel/[id]/ watch/[id]/ downloads/ api-keys/ patch-notes/ activity/ login/ register/ admin/
     error.tsx loading.tsx not-found.tsx globals.css
     api/
       health/              liveness
@@ -334,7 +336,9 @@ src/
     downloads-list.tsx     downloads page list, retry actions, and scroll-stable polling
     notification-bell.tsx notification history dropdown
     notification-list.tsx date-grouped notification entries
-    changelog-screenshots.tsx changelog screenshot gallery
+    patch-note-list.tsx GitHub patch notes with feature screenshots
+    patch-note-screenshots.ts patch-note image mapping
+    activity-chart.tsx activity metric graphs
     api-key-manager.tsx   API-key creation, listing, copying, and revocation
     admin-settings.tsx oauth-settings.tsx user-management.tsx   admin dashboard panels
     login-form.tsx register-form.tsx import-dialog.tsx interactive.tsx comments.tsx …
@@ -347,6 +351,8 @@ src/
     images.d.ts            image module declarations for clean CI checkouts
     notifications.ts       notification event persistence and reads
     notification-history.ts merged backup-job and event history
+    github.ts              GitHub patch-note history
+    activity.ts            activity event persistence and metric aggregation
     page-auth.ts           session checks for pages
     password-policy.ts     minimum password length, initial admin password check
     oauth-routes.ts        OAuth start and callback

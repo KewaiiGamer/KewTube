@@ -294,6 +294,49 @@ export interface NotificationItem {
   status?: BackupJobStatus;
 }
 
+export type ActivityEventType = "video_downloaded" | "download_failed" | "like_changed" | "comment_added" | "subscriber_changed";
+
+export interface ActivityEventRow {
+  id: number;
+  type: ActivityEventType;
+  resource_id: string | null;
+  message: string;
+  value: number;
+  created_at: Date;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  type: ActivityEventType;
+  message: string;
+  href: string | null;
+  createdAt: string;
+  value: number;
+}
+
+export type ActivityRange = "day" | "month";
+
+export interface ActivityMetricPoint {
+  label: string;
+  likes: number;
+  comments: number;
+  subscribers: number;
+}
+
+export interface ActivityLog {
+  entries: ActivityLogEntry[];
+  metrics: ActivityMetricPoint[];
+}
+
+export interface PatchNote {
+  id: string;
+  type: "feature" | "fix" | "other";
+  title: string;
+  url: string;
+  createdAt: string;
+  screenshot?: "api-keys" | "downloads" | "notifications";
+}
+
 export interface BackupJob {
   id: number;
   channelId: string | null;

@@ -26,6 +26,7 @@ same as an unset one.
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | empty | Optional channel-owner OAuth access token, sent with every YouTube request. It adds owner-only fields such as `dislikeCount` on the owner's videos. KewTube does not refresh it: replace it before it expires, or leave it empty |
 | `YOUTUBE_COOKIES_FILE` | empty | Optional Netscape cookies file passed to `yt-dlp` when YouTube requires a bot check. Mount the file into the app container at the same path |
 | `APP_URL` | `http://localhost:3000` | Public base URL for login and OAuth redirects and automatic OAuth callback URLs. With `https:` it makes the session cookie `Secure` |
+| `GITHUB_TOKEN` | empty | Optional GitHub API token used by the Patch notes page to read the project's commit history without hitting anonymous rate limits |
 | `COOKIE_SECURE` | empty | `true` or `false` overrides the `Secure` flag on the session and OAuth cookies. When empty, cookies are `Secure` when `APP_URL` is `https:`, or, with no `APP_URL`, when `NODE_ENV=production`. Set `false` only for a plain-HTTP deployment that does not use `APP_URL` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | empty | Initial administrator ([below](#initial-administrator)). There is no default account: nothing is seeded until both are set. The password needs at least 8 characters |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | empty | Environment defaults for Google sign-in ([OAuth providers](#oauth-providers)). Leave the redirect URI empty to follow `APP_URL` |

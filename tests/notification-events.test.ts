@@ -37,7 +37,7 @@ function comment(overrides: Record<string, unknown> = {}) {
 describe("backup notification events", () => {
   it("creates the channel placeholder before recording a description event", async () => {
     tx.mockImplementation((sql: string) => {
-      if (sql.includes("SELECT description, backed_up_at FROM videos")) {
+      if (sql.includes("FROM videos WHERE id")) {
         return Promise.resolve([{ description: "Old", backed_up_at: new Date() }]);
       }
       return Promise.resolve([]);

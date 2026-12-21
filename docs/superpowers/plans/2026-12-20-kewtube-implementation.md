@@ -39,7 +39,7 @@
 
 - [ ] **Step 1:** Write Vitest cases for all supported URL forms and invalid input; run `npx vitest run` and confirm the parser tests fail before implementation.
 - [ ] **Step 2:** Implement `parseYouTubeUrl` with a discriminated result containing `kind`, `id`, and optional handle/username/custom name.
-- [ ] **Step 3:** Implement lazy PostgreSQL connection and idempotent schema creation for `users`, `sessions`, `api_keys`, `channels`, `videos`, `comments` (including `deleted_at`), `backup_jobs`, `notifications`, and `app_settings`; include saved timestamps, media status/object fields, raw JSON, and timestamps.
+- [ ] **Step 3:** Implement lazy PostgreSQL connection and idempotent schema creation for `users`, `sessions`, `api_keys`, `channels`, `videos`, `comments` (including `deleted_at`), `backup_jobs`, `notifications`, `activity_events`, and `app_settings`; include saved timestamps, media status/object fields, raw JSON, and timestamps.
 - [ ] **Step 4:** Implement bcrypt password hashing, random database-backed sessions, HTTP-only cookie helpers, initial admin seeding from `ADMIN_EMAIL`/`ADMIN_PASSWORD`, and role checks.
 - [ ] **Step 5:** Run `npx vitest run` and `npx tsc --noEmit`; expected PASS.
 
@@ -77,7 +77,7 @@
 ## Task 4: YouTube-style interface and browsing pages
 
 **Files:**
-- Create: `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/search/page.tsx`, `src/app/watch/[id]/page.tsx`, `src/app/channel/[id]/page.tsx`, `src/app/library/page.tsx`, `src/app/changelog/page.tsx`, `src/components/*`, `src/app/globals.css`.
+- Create: `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/search/page.tsx`, `src/app/watch/[id]/page.tsx`, `src/app/channel/[id]/page.tsx`, `src/app/library/page.tsx`, `src/app/patch-notes/page.tsx`, `src/app/activity/page.tsx`, `src/components/*`, `src/app/globals.css`.
 
 **Interfaces:**
 - Consumes: server database/YouTube read functions and normalized view models.
@@ -87,7 +87,7 @@
 - [ ] **Step 2:** Build reusable video cards/grids and saved-only home/library pages with useful empty states.
 - [ ] **Step 3:** Build live search results and channel pages with banners, avatars, tabs, and video grids.
 - [ ] **Step 4:** Build watch pages with local media or YouTube fallback, metadata/actions, recommendations, and saved/live comments with replies.
-- [ ] **Step 5:** Add paginated saved-channel counters, channel media status and per-video sync actions, downloads retry-all and scroll-stable polling, navbar notification history, date-grouped changelog entries, and deleted-comment indicators.
+- [ ] **Step 5:** Add paginated saved-channel counters, channel media status and per-video sync actions, downloads retry-all and scroll-stable polling, navbar notification history, GitHub patch notes with feature screenshots, an activity log with day/month graphs, and deleted-comment indicators.
 - [ ] **Step 6:** Run `npx tsc --noEmit` and `npm run build`; expected PASS.
 
 ## Task 5: Authentication and admin dashboard
