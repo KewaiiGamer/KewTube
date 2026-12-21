@@ -65,7 +65,7 @@ practices" that these sources do not ask for.
   access.
 - **Secrets stay on the server, except one-time API-key display.** `YOUTUBE_API_KEY`,
   `YOUTUBE_OAUTH_ACCESS_TOKEN`, OAuth client secrets, FilePot keys, database credentials, password
-  hashes, and session tokens never appear in a client component, an API response, or a log line. An
+  hashes, session tokens, and `GITHUB_TOKEN` never appear in a client component, an API response, or a log line. An
   API key's raw token is returned once at creation and displayed to its owner; only its hash is
   persisted. Status endpoints report only whether a secret is set (`hasSecretKey`, `hasClientSecret`).
 - **No hard-coded identities or secrets.** Configuration comes from environment variables or from

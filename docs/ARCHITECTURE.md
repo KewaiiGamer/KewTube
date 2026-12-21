@@ -81,7 +81,8 @@ These rules are checked in review. No lint rule enforces them yet.
 | `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. Saved video cards show media status and **Request syncing** actions. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
 | `/downloads` | member | Up to 200 videos with their media status and progress bars, retry actions, and retry-all support. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s without resetting scroll |
-| `/patch-notes` | member | GitHub project patch notes grouped by date with screenshots for relevant features. `/changelog` redirects here |
+| `/patch-notes` | member | GitHub project patch notes grouped by date with screenshots for relevant features |
+| `/changelog` | member | Full backup and event history with backup jobs, comments, description changes, new videos, and deletions |
 | `/activity` | member | Recent download/error/comment/like/subscriber logs and day/month metric graphs |
 | `/api-keys` | member (session cookie) | Create, copy once, list, and revoke API keys for programmatic access |
 | `/login` | public | Email and password form, plus a button for each configured OAuth provider |
@@ -307,6 +308,7 @@ identities, and API keys.
 ```
 .github/workflows/ci.yml  CI/CD tests and Docker image build
 src/
+  images.d.ts            image module declarations for clean CI checkouts
   proxy.ts                 session-cookie gate and public paths (optimistic)
   instrumentation.ts       schema initialization at server start
   app/
@@ -336,6 +338,7 @@ src/
     downloads-list.tsx     downloads page list, retry actions, and scroll-stable polling
     notification-bell.tsx notification history dropdown
     notification-list.tsx date-grouped notification entries
+    date-grouping.ts shared UTC date grouping and time formatting
     patch-note-list.tsx GitHub patch notes with feature screenshots
     patch-note-screenshots.ts patch-note image mapping
     activity-chart.tsx activity metric graphs
@@ -348,7 +351,6 @@ src/
     app-url.ts             public application URL resolution for redirects
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
     api-keys.ts            hashed bearer tokens and API-key lifecycle
-    images.d.ts            image module declarations for clean CI checkouts
     notifications.ts       notification event persistence and reads
     notification-history.ts merged backup-job and event history
     github.ts              GitHub patch-note history

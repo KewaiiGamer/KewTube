@@ -49,6 +49,7 @@ KewTube also requires a valid member login for downloads and synchronization API
 | `YOUTUBE_COOKIES_FILE` | Optional path to a Netscape cookies file used when YouTube requires a bot check. Mount the file into the app container at the same path. |
 | `APP_URL` | Public application URL. Login and OAuth callback redirects follow it, and an `https:` URL makes session cookies `Secure`. |
 | `GITHUB_TOKEN` | Optional GitHub API token used by Patch notes to read project history without anonymous rate limits. |
+| `GITHUB_REPOSITORY` | Optional `owner/repository` override for Patch notes; defaults to `KewaiiGamer/KewTube`. |
 | `COOKIE_SECURE` | Optional `true` or `false` override for the `Secure` cookie flag. Empty means automatic. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. Empty by default; nothing is seeded until both are set. The password needs at least 8 characters. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. Leave the redirect URI empty to follow `APP_URL`. |

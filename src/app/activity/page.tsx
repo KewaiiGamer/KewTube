@@ -34,6 +34,19 @@ export default async function ActivityPage({ searchParams }: { searchParams: Act
     message: entry.message,
     href: entry.href,
     createdAt: entry.createdAt,
+    status: entry.type === "download_failed" ? "failed" as const : undefined,
+    channel: entry.channelId ? {
+      id: entry.channelId,
+      name: entry.channelName || entry.channelId,
+      avatarUrl: entry.channelAvatarUrl ?? null,
+      href: `/channel/${encodeURIComponent(entry.channelId)}`,
+    } : undefined,
+    video: entry.videoId ? {
+      id: entry.videoId,
+      title: entry.videoTitle || entry.videoId,
+      thumbnailUrl: entry.videoThumbnailUrl ?? null,
+      href: `/watch/${encodeURIComponent(entry.videoId)}`,
+    } : undefined,
   }));
 
   return (

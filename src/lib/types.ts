@@ -292,6 +292,18 @@ export interface NotificationItem {
   href: string | null;
   createdAt: string;
   status?: BackupJobStatus;
+  channel?: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    href?: string;
+  };
+  video?: {
+    id: string;
+    title: string;
+    thumbnailUrl: string | null;
+    href?: string;
+  };
 }
 
 export type ActivityEventType = "video_downloaded" | "download_failed" | "like_changed" | "comment_added" | "subscriber_changed";
@@ -303,6 +315,12 @@ export interface ActivityEventRow {
   message: string;
   value: number;
   created_at: Date;
+  channel_id?: string | null;
+  channel_name?: string | null;
+  channel_avatar_url?: string | null;
+  video_id?: string | null;
+  video_title?: string | null;
+  video_thumbnail_url?: string | null;
 }
 
 export interface ActivityLogEntry {
@@ -312,6 +330,12 @@ export interface ActivityLogEntry {
   href: string | null;
   createdAt: string;
   value: number;
+  channelId?: string | null;
+  channelName?: string | null;
+  channelAvatarUrl?: string | null;
+  videoId?: string | null;
+  videoTitle?: string | null;
+  videoThumbnailUrl?: string | null;
 }
 
 export type ActivityRange = "day" | "month";

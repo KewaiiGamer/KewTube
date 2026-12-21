@@ -1,20 +1,8 @@
 import { useId } from "react";
 
 import type { PatchNote } from "@/lib/types";
+import { dateKey, dateLabel, timeFormatter } from "./date-grouping";
 import { patchNoteScreenshots } from "./patch-note-screenshots";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
-});
-
-function dateKey(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "unknown" : date.toISOString().slice(0, 10);
-}
 
 function imageSource(image: { src: string } | string): string {
   return typeof image === "string" ? image : image.src;
@@ -35,7 +23,7 @@ export function PatchNoteList({ items }: { items: PatchNote[] }) {
       {Array.from(groups.entries()).map(([date, groupItems]) => (
         <section className="notification-group" key={date} aria-labelledby={`${idPrefix}-patch-date-${date}`}>
           <h3 className="notification-group__date" id={`${idPrefix}-patch-date-${date}`}>
-            {date === "unknown" ? "Unknown date" : dateFormatter.format(new Date(`${date}T00:00:00Z`))}
+            {dateLabel(date)}
           </h3>
           <ul className="notification-list">
             {groupItems.map((item) => (

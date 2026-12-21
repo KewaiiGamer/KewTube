@@ -42,23 +42,39 @@ function activityHref(type: ActivityEventType, resourceId: string | null): strin
 
 /** Read recent activity entries and aggregate metric graphs for the selected period. */
 export async function getActivityLog(range: ActivityRange): Promise<ActivityLog> {
-  const interval = range === "day" ? "24 hours" : "30 days";
-  const bucket = range === "day" ? "hour" : "day";
+  const config = range === "day"
+    ? { interval: "24 hours", bucket: "hour", step: "1 hour" }
+    : { interval: "30 days", bucket: "day", step: "1 day" };
   const [eventRows, metricRows] = await Promise.all([
     query<ActivityEventRow>(
-      `SELECT id, type, resource_id, message, value, created_at
-       FROM activity_events
-       WHERE created_at >= NOW() - INTERVAL '${interval}'
-       ORDER BY created_at DESC, id DESC LIMIT 100`,
+      `SELECT a.id, a.type, a.resource_id, a.message, a.value, a.created_at,
+         v.id AS video_id, v.title AS video_title, v.thumbnail_url AS video_thumbnail_url,
+         c.id AS channel_id, c.title AS channel_name, c.avatar_url AS channel_avatar_url
+       FROM activity_events a
+       LEFT JOIN videos v ON v.id = a.resource_id
+       LEFT JOIN channels c ON c.id = COALESCE(v.channel_id, a.resource_id)
+       WHERE a.created_at >= NOW() - $1::interval
+       ORDER BY a.created_at DESC, a.id DESC LIMIT 100`,
+    [config.interval],
     ),
     query<ActivityMetricRow>(
-      `SELECT DATE_TRUNC('${bucket}', created_at) AS bucket,
-         COALESCE(SUM(value) FILTER (WHERE type = 'like_changed'), 0) AS likes,
-         COALESCE(SUM(value) FILTER (WHERE type = 'comment_added'), 0) AS comments,
-         COALESCE(SUM(value) FILTER (WHERE type = 'subscriber_changed'), 0) AS subscribers
-       FROM activity_events
-       WHERE created_at >= NOW() - INTERVAL '${interval}'
-       GROUP BY bucket ORDER BY bucket`,
+      `WITH buckets AS (
+         SELECT generate_series(
+           DATE_TRUNC($2, NOW() - $1::interval),
+           DATE_TRUNC($2, NOW()) - $3::interval,
+           $3::interval
+         ) AS bucket
+       )
+       SELECT b.bucket,
+         COALESCE(SUM(a.value) FILTER (WHERE a.type = 'like_changed'), 0) AS likes,
+         COALESCE(SUM(a.value) FILTER (WHERE a.type = 'comment_added'), 0) AS comments,
+         COALESCE(SUM(a.value) FILTER (WHERE a.type = 'subscriber_changed'), 0) AS subscribers
+       FROM buckets b
+       LEFT JOIN activity_events a
+         ON DATE_TRUNC($2, a.created_at) = b.bucket
+        AND a.created_at >= NOW() - $1::interval
+       GROUP BY b.bucket ORDER BY b.bucket`,
+      [config.interval, config.bucket, config.step],
     ),
   ]);
 
@@ -70,6 +86,12 @@ export async function getActivityLog(range: ActivityRange): Promise<ActivityLog>
       href: activityHref(row.type, row.resource_id),
       createdAt: new Date(row.created_at).toISOString(),
       value: Number(row.value),
+      channelId: row.channel_id ?? null,
+      channelName: row.channel_name ?? null,
+      channelAvatarUrl: row.channel_avatar_url ?? null,
+      videoId: row.video_id ?? null,
+      videoTitle: row.video_title ?? null,
+      videoThumbnailUrl: row.video_thumbnail_url ?? null,
     })),
     metrics: metricRows.map((row) => ({
       label: new Date(row.bucket).toISOString(),

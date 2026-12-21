@@ -56,7 +56,7 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/downloads-list.test.tsx` | Retry and retry-all button visibility for failed, unconfigured, queued, and ready media states |
 | `tests/video-card.test.tsx` | New-comment notifications, media status visibility, and request-syncing actions on video cards |
 | `tests/saved-channels.test.ts` | Saved-channel inclusion, pagination, total counts, and downloaded, saved, and not-saved counters |
-| `tests/notification-list.test.tsx` | UTC date grouping for navbar, patch-note, and activity entries |
+| `tests/notification-list.test.tsx` | UTC date grouping for navbar and activity entries |
 | `tests/comments.test.tsx` | Ghost label and message for comments deleted on YouTube |
 | `tests/video-player.test.tsx` | Local player selection for ready media and YouTube fallback for unavailable media |
 | `tests/notifications.test.ts` | Notification event persistence and resource links |

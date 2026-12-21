@@ -528,6 +528,7 @@ input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visibl
 .notification-panel__header h2 { margin: 0; font-size: 16px; }
 .notification-panel__header .icon-button { width: 32px; height: 32px; }
 .notification-panel__error, .notification-panel__empty { color: var(--muted); font-size: 13px; }
+.notification-panel__all { display: inline-block; margin-top: 8px; color: var(--ring); font-size: 12px; }
 .notification-groups { display: grid; gap: 16px; }
 .notification-group__date { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .notification-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
@@ -536,6 +537,8 @@ input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visibl
 .notification-item__body { display: grid; gap: 4px; min-width: 0; }
 .notification-item__body a { color: var(--foreground); overflow-wrap: anywhere; }
 .notification-item__body a:hover { color: var(--ring); }
+.notification-item__channel, .notification-item__video { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.notification-item__video img { width: 32px; height: 18px; object-fit: cover; border-radius: 4px; }
 .notification-item__meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 11px; }
 .notification-item__status { padding: 1px 6px; border-radius: 8px; background: var(--secondary); }
 .patch-note-item__screenshots { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }

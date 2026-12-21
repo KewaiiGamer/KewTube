@@ -390,11 +390,11 @@ async function upsertChannelResource(
   const previousSubscribers = Number(previous?.subscriber_count ?? 0);
   const nextSubscribers = channel.subscriberCount ?? previousSubscribers;
   const subscriberDelta = Math.max(0, nextSubscribers - previousSubscribers);
-  if (subscriberDelta > 0) {
+  if (previous?.backed_up_at && previous.subscriber_count !== null && subscriberDelta > 0) {
     await recordActivityEvent(tx, {
       type: "subscriber_changed",
       resourceId: channel.id,
-      message: `${subscriberDelta} new subscribers on ${channel.title || channel.id}`,
+      message: `${subscriberDelta} new subscribers`,
       value: subscriberDelta,
     });
   }
@@ -461,7 +461,7 @@ async function upsertVideoResource(
   const previousLikes = Number(previous?.like_count ?? 0);
   const nextLikes = video.likeCount ?? previousLikes;
   const likeDelta = Math.max(0, nextLikes - previousLikes);
-  if (likeDelta > 0) {
+  if (previous?.backed_up_at && previous.like_count !== null && likeDelta > 0) {
     await recordActivityEvent(tx, {
       type: "like_changed",
       resourceId: video.id,
@@ -701,7 +701,7 @@ async function backupCommentPages(
   if (!complete) return;
 
   await markDeletedComments(videoId, seenCommentIds, recordEvents, videoTitle);
-  if (newCommentCount > 0) {
+  if (recordEvents && newCommentCount > 0) {
     await withTransaction(async (tx) => {
       if (recordEvents) {
         await recordNotification(tx, {
