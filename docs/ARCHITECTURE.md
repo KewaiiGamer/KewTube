@@ -33,11 +33,12 @@ flowchart TB
 | Component | Where | Responsibility |
 | --- | --- | --- |
 | Pages | `src/app/**/page.tsx`, `src/app/layout.tsx` | Server-rendered pages ([table below](#pages)). The root layout loads the current user and wraps every page in the app shell. Every page is `force-dynamic` |
-| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, admin, account), the guide (Home, Library, Downloads, Search, API keys, and Admin for admins), and the mobile navigation |
+| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, notifications, changelog, admin, account), the guide (Home, Library, Downloads, Search, API keys, and Admin for admins), and the mobile navigation |
 | Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one validates the session first and revalidates `/` and `/library` afterwards |
-| Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels, saved comments, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
+| Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels with media/sync counters, saved comments with deletion state, comment notifications, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
 | Client components | `src/components/*.tsx` with `"use client"` | Login, registration, admin forms, the video player, media progress, and the downloads list. They call only KewTube's own `/api/*` routes or server actions |
 | API key manager | `src/components/api-key-manager.tsx` | Member API-key creation, one-time token display, listing, copying, and revocation |
+| Notification UI | `src/components/notification-bell.tsx`, `notification-list.tsx`, `changelog-screenshots.tsx` | Navbar notification history, date-grouped entries, and the changelog screenshot gallery |
 | Proxy | `src/proxy.ts` | The Next.js proxy (formerly middleware), on the Node runtime. Lets public paths and bearer-token API requests through. Otherwise requires a `kewtube_session` cookie: `/api/*` gets `401`, and pages redirect to `/login?next=…` |
 | Startup | `src/instrumentation.ts` | On the Node runtime, with `DATABASE_URL` set, runs `ensureDatabase()` once. A failure is logged (`KewTube database initialization failed`) and does not stop the server |
 | API helpers | `src/lib/api.ts` | `withMemberAccess` (session or API-key authentication), `withSessionAccess` (session-only management), `withApiErrors`, JSON body readers, and `backupResultResponse`. Errors map to statuses: `AuthError` to `401`/`403`, validation and URL errors to `400`, YouTube `400`/`404` passed through, anything else to `500`, always as `{ "error": "…" }` |
@@ -65,7 +66,7 @@ flowchart TB
 | OAuth token and profile requests | `src/lib/auth.ts` |
 | S3 (FilePot) | `src/lib/media.ts` |
 | Spawning processes | `src/lib/media.ts` (`yt-dlp`) |
-| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `api-keys.ts`, `media.ts`, `youtube.ts`, `backups.ts`, `page-auth.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
+| Reading secrets | Server modules. `settings.ts`, `oauth-settings.ts`, `api-keys.ts`, `notifications.ts`, `notification-history.ts`, `media.ts`, `youtube.ts`, `backups.ts`, `page-auth.ts`, and `server-content.ts` import `server-only`, so a client import fails the build |
 | Business rules | Services, not routes. A route parses the request, calls a service, and shapes the response |
 
 These rules are checked in review. No lint rule enforces them yet.
@@ -75,11 +76,12 @@ These rules are checked in review. No lint rule enforces them yet.
 | Path | Access | Shows |
 | --- | --- | --- |
 | `/` | member | Home: the 24 most recently saved videos |
-| `/library` | member | Up to 100 saved videos and 24 saved channels |
+| `/library` | member | Up to 100 saved videos and paginated saved channels (24 per page) with downloaded, saved, and not-saved counters; saved video cards show new-comment notifications |
 | `/search?q=` | member | Live YouTube search results, each with a Save button |
-| `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. An unsynced or failed channel shows a warning and **Sync all** |
+| `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. Saved video cards show media status and **Request syncing** actions. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
-| `/downloads` | member | Up to 200 videos with their media status and progress bars. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s |
+| `/downloads` | member | Up to 200 videos with their media status and progress bars, retry actions, and retry-all support. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s without resetting scroll |
+| `/changelog` | member | Date-grouped sync, comment, description, and new-video history, plus screenshot evidence |
 | `/api-keys` | member (session cookie) | Create, copy once, list, and revoke API keys for programmatic access |
 | `/login` | public | Email and password form, plus a button for each configured OAuth provider |
 | `/register` | public | Member registration (email and a password of at least 8 characters) |
@@ -109,6 +111,7 @@ Every route answers JSON. Errors are `{ "error": "…" }`.
 | `/api/channels` | POST | member | `{ url }` imports a channel, and `{ channelId }` (or `{ id }`) refreshes a saved one. `downloadMedia` defaults to `false` |
 | `/api/media/<id>` | GET | member | Streams the FilePot object, forwarding `Range` (`206` for partial content). Returns `404` when the media is not ready |
 | `/api/downloads` | GET | member | `{ downloads }`: the same list as `/downloads` |
+| `/api/notifications` | GET | member | `{ notifications }`: merged backup-job and event history, newest first. Returns `401` without authentication |
 | `/api/api-keys` | GET, POST | session cookie | GET lists the current user's active keys without token hashes. POST `{ name }` creates a key and returns it with its raw `token` once; `201` on success, `400` for invalid input. Bearer-only requests return `401` |
 | `/api/api-keys/<id>` | DELETE | session cookie | Revokes one of the current user's keys. Returns `200`, `404` when not found or owned by another user, `400` for an invalid ID, and `401` for bearer-only requests |
 | `/api/jobs/<id>` | GET | member | Returns a backup job's status, error, and timestamps for finished-job lookup; media progress is polled through the media/download endpoints; `404` when missing and `400` for an invalid ID |
@@ -255,7 +258,7 @@ so the local player appears. `/downloads` polls `/api/downloads` every 3 s. API-
 the same endpoints with the bearer header. `GET /api/jobs/<jobId>` provides finished-job status and
 error lookup; the media endpoints above provide the pollable progress. The `/downloads` page offers
 **Retry download** for `failed`, `not_configured`, and `pending` items. Its `POST
-/api/videos/<id>/media` request retries only the media operation.
+/api/videos/<id>/media` request retries only the media operation. **Retry all** processes every retryable item sequentially, and polling preserves the current scroll position.
 
 A download interrupted by a server restart leaves `pending` or `downloading` behind. Failed or
 interrupted downloads are not retried automatically
@@ -286,8 +289,9 @@ KewTube data.
 | `api_keys` | Per-user API key name, SHA-256 token hash, display prefix, creation, last-used, and revocation timestamps |
 | `channels` | Channel metadata, counts, social links, `sync_status`, `sync_error`, the raw API JSON, and `backed_up_at` |
 | `videos` | Video metadata, view, like, and dislike counts, the `media_*` columns (status, object key, content type, size, error, progress, progress detail, updated at), `sync_status`, the raw API JSON, and `backed_up_at` |
-| `comments` | Top-level comments and replies (`parent_id`), with the raw API JSON |
+| `comments` | Top-level comments and replies (`parent_id`), raw API JSON, and `deleted_at` for YouTube deletions |
 | `backup_jobs` | One row per import or refresh: video or channel, `status` (`running`, `completed`, `partial`, `failed`), first error, start and finish times |
+| `notifications` | Persistent comment, deletion, description-change, and new-video events used by the navbar and changelog |
 | `app_settings` | Key to JSON: `filepot_s3`, `oauth:google`, `oauth:discord`, `oauth:github` |
 | `schema_migrations` | The applied schema version (`1`) |
 
@@ -299,18 +303,20 @@ identities, and API keys.
 ## Repository map
 
 ```
+.github/workflows/ci.yml  CI/CD tests and Docker image build
 src/
   proxy.ts                 session-cookie gate and public paths (optimistic)
   instrumentation.ts       schema initialization at server start
   app/
     layout.tsx             root layout: current user and app shell
     page.tsx               home (saved feed)
-    library/ search/ channel/[id]/ watch/[id]/ downloads/ api-keys/ login/ register/ admin/
+    library/ search/ channel/[id]/ watch/[id]/ downloads/ api-keys/ changelog/ login/ register/ admin/
     error.tsx loading.tsx not-found.tsx globals.css
     api/
       health/              liveness
       api-keys/            list, create, and revoke API keys; [id] revoke
       jobs/[id]/           backup-job status and error lookup
+      notifications/       merged sync and event history
       auth/                login, register, logout, session, [provider]/start, [provider]/callback
       search/              live YouTube search
       videos/              import; [id] get, refresh, delete; [id]/media progress and retry
@@ -325,7 +331,10 @@ src/
     view-models.ts         saved and live data mapped to view data
     video-player.tsx       local player with YouTube embed fallback
     media-progress.tsx     media progress bar and polling
-    downloads-list.tsx     downloads page list and polling
+    downloads-list.tsx     downloads page list, retry actions, and scroll-stable polling
+    notification-bell.tsx notification history dropdown
+    notification-list.tsx date-grouped notification entries
+    changelog-screenshots.tsx changelog screenshot gallery
     api-key-manager.tsx   API-key creation, listing, copying, and revocation
     admin-settings.tsx oauth-settings.tsx user-management.tsx   admin dashboard panels
     login-form.tsx register-form.tsx import-dialog.tsx interactive.tsx comments.tsx …
@@ -335,6 +344,9 @@ src/
     app-url.ts             public application URL resolution for redirects
     auth.ts users.ts       sessions, sign-in, OAuth exchange, users and identities
     api-keys.ts            hashed bearer tokens and API-key lifecycle
+    images.d.ts            image module declarations for clean CI checkouts
+    notifications.ts       notification event persistence and reads
+    notification-history.ts merged backup-job and event history
     page-auth.ts           session checks for pages
     password-policy.ts     minimum password length, initial admin password check
     oauth-routes.ts        OAuth start and callback

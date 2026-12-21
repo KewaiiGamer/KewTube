@@ -1,7 +1,7 @@
 import { Avatar } from "./avatar";
 import { EmptyState } from "./empty-state";
 import { formatCount, formatDate } from "./format";
-import { CommentIcon, ThumbUpIcon } from "./icons";
+import { CommentIcon, GhostIcon, ThumbUpIcon } from "./icons";
 import type { CommentData } from "./view-models";
 
 function CommentItem({ comment, replies }: { comment: CommentData; replies: CommentData[] }) {
@@ -12,9 +12,13 @@ function CommentItem({ comment, replies }: { comment: CommentData; replies: Comm
       <div className="comment__content">
         <div className="comment__byline">
           <strong>{comment.authorName || "YouTube user"}</strong>
-          {date ? <span>{date}</span> : null}
+          {comment.deletedAt ? (
+            <span className="comment__deleted"><GhostIcon />Deleted on YouTube</span>
+          ) : date ? <span>{date}</span> : null}
         </div>
-        <p className="comment__text">{comment.text || "No comment text available."}</p>
+        <p className={comment.deletedAt ? "comment__text comment__text--deleted" : "comment__text"}>
+          {comment.deletedAt ? "This comment was deleted on YouTube." : comment.text || "No comment text available."}
+        </p>
         <div className="comment__meta">
           {comment.likeCount !== null ? <span><ThumbUpIcon />{formatCount(comment.likeCount)}</span> : null}
           {comment.replyCount && comment.replyCount > 0 ? <span><CommentIcon />{formatCount(comment.replyCount)} replies</span> : null}

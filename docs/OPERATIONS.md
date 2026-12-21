@@ -131,8 +131,10 @@ download media:
 - **Retrying.** Failed downloads, and downloads interrupted by a restart (left as `pending` or
   `downloading`), are not retried automatically. The **Downloads** page shows **Retry download** for
   `failed`, `not_configured`, and `pending` items. It calls `POST /api/videos/<id>/media`, which
-  retries only the media operation and preserves metadata and comments. You can also refresh the
-  video while signed in. For example, run this from the browser console on any KewTube page:
+  retries only the media operation and preserves metadata and comments. **Retry all** processes every
+  retryable item sequentially, shows completed/total progress, and stops the remaining queue if the
+  page is left. Polling preserves the current scroll position. You can also refresh
+  the video while signed in. For example, run this from the browser console on any KewTube page:
 
   ```js
   await fetch("/api/videos/<videoId>", {

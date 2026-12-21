@@ -102,6 +102,9 @@ practices" that these sources do not ask for.
 - API keys: Members can create and revoke per-user bearer tokens at `/api-keys`. Raw tokens are
   shown once; only SHA-256 hashes are stored. API keys authenticate as the owning user and inherit
   their role. Key management requires a session cookie; bearer keys cannot manage other keys.
+- Notifications: Signed-in members see a navbar history combining backup jobs and stored events at
+  `/changelog`. Comments missing from a complete YouTube sync are marked deleted and shown with a
+  ghost icon.
 - GitHub token: stored at `/home/t3/.config/kewtube/github_token` with owner-only permissions, or
   provided through an environment variable. Never print, log, or commit it.
 
@@ -136,7 +139,8 @@ no old spelling of a renamed thing is left.
   docker compose config   # when Docker Compose is available
   ```
 
-  There is no CI. Paste the results, with counts, into the pull request or the hand-over.
+  GitHub Actions runs these checks and a Docker image build on pull requests and pushes to `main`
+  (`.github/workflows/ci.yml`). Paste local results, with counts, into the pull request or the hand-over.
 - These checks do not exercise PostgreSQL, FilePot, `yt-dlp`, OAuth providers, or the real YouTube
   API. When you change one of those paths, try it on a running instance
   ([`docs/OPERATIONS.md`](docs/OPERATIONS.md)) or state explicitly that it was not verified. Never

@@ -27,6 +27,14 @@ describe("DownloadsList retry action", () => {
     expect(ready).not.toContain("Retry download");
   });
 
+  it("offers retry all only when retryable downloads exist", () => {
+    const failed = renderToStaticMarkup(<DownloadsList initialDownloads={[download("failed")]} />);
+    expect(failed).toContain("Retry all (1)");
+
+    const ready = renderToStaticMarkup(<DownloadsList initialDownloads={[download("ready")]} />);
+    expect(ready).not.toContain("Retry all (1)");
+  });
+
   it("offers retry for unconfigured and queued downloads", () => {
     for (const status of ["not_configured", "pending"] as const) {
       const html = renderToStaticMarkup(<DownloadsList initialDownloads={[download(status)]} />);

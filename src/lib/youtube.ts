@@ -801,7 +801,7 @@ export async function getVideoCommentThreads(
       }>("commentThreads", {
         part: "snippet,replies",
         videoId,
-        order: "relevance",
+        order: "time",
         maxResults: 100,
         pageToken,
       }, options);

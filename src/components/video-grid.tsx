@@ -4,11 +4,13 @@ import { EmptyState } from "./empty-state";
 import { VideoCard } from "./video-card";
 import type { VideoCardData } from "./view-models";
 
-export function VideoGrid({ videos, emptyTitle, emptyMessage, emptyAction }: {
+export function VideoGrid({ videos, emptyTitle, emptyMessage, emptyAction, showMediaStatus = false, showSyncAction = false }: {
   videos: VideoCardData[];
   emptyTitle?: string;
   emptyMessage?: string;
   emptyAction?: ReactNode;
+  showMediaStatus?: boolean;
+  showSyncAction?: boolean;
 }) {
   if (videos.length === 0) {
     return (
@@ -21,7 +23,7 @@ export function VideoGrid({ videos, emptyTitle, emptyMessage, emptyAction }: {
   }
   return (
     <div className="video-grid">
-      {videos.map((video, index) => <VideoCard key={video.id} video={video} priority={index < 4} />)}
+      {videos.map((video, index) => <VideoCard key={video.id} video={video} priority={index < 4} showMediaStatus={showMediaStatus} showSyncAction={showSyncAction} />)}
     </div>
   );
 }
