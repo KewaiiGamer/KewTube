@@ -358,6 +358,7 @@ export interface PatchNote {
   title: string;
   url: string;
   createdAt: string;
+  body?: string;
   screenshot?: "api-keys" | "downloads" | "notifications";
 }
 

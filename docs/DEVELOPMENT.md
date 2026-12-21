@@ -61,7 +61,7 @@ Tests live in `tests/*.test.ts` and run in Vitest's Node environment. `vitest.co
 | `tests/video-player.test.tsx` | Local player selection for ready media and YouTube fallback for unavailable media |
 | `tests/notifications.test.ts` | Notification event persistence and resource links |
 | `tests/notification-events.test.ts` | Backup event ordering, summary events, deletion clearing, and backup-job query limits |
-| `tests/github.test.ts` | GitHub patch-note mapping, screenshot selection, tokens, and API errors |
+| `tests/github.test.ts` | Merged PR and non-PR patch-note mapping, deduplication, customer-readable summaries, screenshot selection, tokens, and API errors |
 | `tests/patch-note-list.test.tsx` | Date-grouped patch notes with feature screenshots |
 | `tests/activity.test.ts` | Activity event persistence and day/month metric aggregation |
 | `tests/activity-chart.test.tsx` | Activity metric graph and total rendering |

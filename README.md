@@ -134,8 +134,8 @@ To rebuild after application changes, run `docker compose up --build -d` again. 
 - The `/downloads` page provides **Retry download** for failed, unconfigured, and queued items. `POST /api/videos/<id>/media` retries only the media operation and preserves metadata and comments.
 - Saved channel cards include downloaded, saved, and not-saved counters with pagination, and saved video cards show new-comment notifications.
 - Channel video cards show media status and a **Request syncing** action. The downloads page supports **Retry all** without resetting scroll position.
-- The navbar includes a notification bell and a top-left **Patch notes** link to `/patch-notes`, with GitHub project history grouped by date and screenshots for relevant features. Comments deleted on YouTube are labeled with a ghost icon.
-- The left navigation includes an **Activity log** at `/activity` with recent activity entries and day/month graphs for new likes, comments, and subscribers.
+- The navbar includes a notification bell and a top-left **Patch notes** link to `/patch-notes`, with merged pull request titles and bodies, non-PR commit notes, older changelog entries, and screenshots for relevant features. Comments deleted on YouTube are labeled with a ghost icon.
+- The left navigation includes **Activity** (accessible title “Activity log”) at `/activity` with recent activity entries and day/month graphs for new likes, comments, and subscribers.
 - Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
 
 ## Verification

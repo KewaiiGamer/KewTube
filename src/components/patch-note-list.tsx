@@ -34,6 +34,7 @@ export function PatchNoteList({ items }: { items: PatchNote[] }) {
                     <time dateTime={item.createdAt}>{timeFormatter.format(new Date(item.createdAt))}</time>
                     <span className="notification-item__status">{item.type}</span>
                   </span>
+                  {item.body ? <p className="patch-note-item__body-text">{item.body}</p> : null}
                   {item.screenshot ? (
                     <div className="patch-note-item__screenshots">
                       {patchNoteScreenshots[item.screenshot].map((image) => {

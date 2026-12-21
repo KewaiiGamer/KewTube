@@ -33,7 +33,7 @@ flowchart TB
 | Component | Where | Responsibility |
 | --- | --- | --- |
 | Pages | `src/app/**/page.tsx`, `src/app/layout.tsx` | Server-rendered pages ([table below](#pages)). The root layout loads the current user and wraps every page in the app shell. Every page is `force-dynamic` |
-| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, notifications, patch notes, admin, account), the guide (Home, Library, Downloads, Activity log, Search, API keys, and Admin for admins), and the mobile navigation |
+| App shell | `src/components/app-shell.tsx` | Masthead (search, import dialog, library, notifications, patch notes, admin, account), the guide (Home, Library, Downloads, Activity, Search, API keys, and Admin for admins), and the mobile navigation |
 | Server actions | `src/components/actions.ts` | `importUrlAction` (masthead import: a video with media, a channel without media), `saveVideoAction` (Save button: with media), and `syncChannelAction` (Sync all: without media). Each one validates the session first and revalidates `/` and `/library` afterwards |
 | Read models | `src/components/server-content.ts`, `src/components/view-models.ts` | Saved feeds, saved channels with media/sync counters, saved comments with deletion state, comment notifications, and the downloads list read from PostgreSQL. They map saved rows and live YouTube resources to the same view data, so a page renders either one |
 | Client components | `src/components/*.tsx` with `"use client"` | Login, registration, admin forms, the video player, media progress, and the downloads list. They call only KewTube's own `/api/*` routes or server actions |
@@ -81,7 +81,7 @@ These rules are checked in review. No lint rule enforces them yet.
 | `/channel/<id>` | member | A saved channel and its saved videos, or the live channel when it is not saved and `YOUTUBE_API_KEY` is set. Saved video cards show media status and **Request syncing** actions. An unsynced or failed channel shows a warning and **Sync all** |
 | `/watch/<id>` | member | A saved or live video: the local player or the YouTube embed ([Playback](#playback)), media progress for saved videos, comments (saved or live), and an "Up next" rail of saved videos |
 | `/downloads` | member | Up to 200 videos with their media status and progress bars, retry actions, and retry-all support. Videos with the most recent media activity come first; a video with no media activity is ordered by its creation time. Refreshes every 3 s without resetting scroll |
-| `/patch-notes` | member | GitHub project patch notes grouped by date with screenshots for relevant features |
+| `/patch-notes` | member | Merged pull request titles and bodies plus non-PR commit notes grouped by date with screenshots for relevant features, and an older changelog section linked to full backup history |
 | `/changelog` | member | Full backup and event history with backup jobs, comments, description changes, new videos, and deletions |
 | `/activity` | member | Recent download/error/comment/like/subscriber logs and day/month metric graphs |
 | `/api-keys` | member (session cookie) | Create, copy once, list, and revoke API keys for programmatic access |
@@ -353,7 +353,8 @@ src/
     api-keys.ts            hashed bearer tokens and API-key lifecycle
     notifications.ts       notification event persistence and reads
     notification-history.ts merged backup-job and event history
-    github.ts              GitHub patch-note history
+    github.ts              merged pull request and non-PR patch notes
+    non-pr-patch-notes.ts  customer-readable notes for commits without a PR
     activity.ts            activity event persistence and metric aggregation
     page-auth.ts           session checks for pages
     password-policy.ts     minimum password length, initial admin password check

@@ -10,6 +10,7 @@ const note: PatchNote = {
   title: "Add API keys",
   url: "https://github.com/KewaiiGamer/KewTube/commit/abc123",
   createdAt: "2026-12-20T10:00:00Z",
+  body: "• Add hashed API keys",
   screenshot: "api-keys",
 };
 
@@ -18,6 +19,7 @@ describe("PatchNoteList", () => {
     const html = renderToStaticMarkup(<PatchNoteList items={[note]} />);
     expect(html).toContain("December 20, 2026");
     expect(html).toContain("Add API keys");
+    expect(html).toContain("Add hashed API keys");
     expect(html).toContain("<img");
     expect(html).toContain("UTC");
   });

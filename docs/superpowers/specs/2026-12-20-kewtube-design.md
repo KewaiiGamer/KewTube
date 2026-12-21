@@ -14,7 +14,7 @@ Build a self-hosted YouTube backup viewer at `github.com/KewaiiGamer/KewTube`. A
 - Download video media and store it in FilePot's S3-compatible object storage.
 - Allow members to create and revoke API keys for programmatic syncs, media downloads, media progress,
   and finished backup-job status/error reporting.
-- Provide a navbar notification history and `/patch-notes` page covering GitHub project features and fixes grouped by date with relevant screenshots. Mark comments deleted on YouTube with a ghost indicator. Add an `/activity` log with recent events and day/month graphs for likes, comments, and subscribers.
+- Provide a navbar notification history and `/patch-notes` page covering merged pull request titles and bodies, non-PR commit notes, and older changelog entries grouped by date with relevant screenshots. Mark comments deleted on YouTube with a ghost indicator. Add an `/activity` log with recent events and day/month graphs for likes, comments, and subscribers.
 - Synchronize video like/dislike counts and rich channel information including descriptions and social links. Show an unsynced-channel warning and provide channel-wide synchronization for all uploaded videos.
 - Provide a usable watch experience with locally stored media, an embedded YouTube fallback, and saved comments.
 - Deploy with `docker compose up` using separate app and PostgreSQL services and persistent volumes.
