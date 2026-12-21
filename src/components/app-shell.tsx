@@ -27,7 +27,7 @@ const navItems: { href: string; label: string; title?: string; icon: ComponentTy
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/library", label: "Library", icon: LibraryIcon },
   { href: "/downloads", label: "Downloads", icon: DownloadIcon },
-  { href: "/activity", label: "Activity", title: "Activity log", icon: ActivityIcon },
+  { href: "/activity", label: "Activity log", title: "Activity log", icon: ActivityIcon },
   { href: "/search", label: "Search", icon: CompassIcon },
   { href: "/api-keys", label: "API keys", icon: KeyIcon },
 ];
