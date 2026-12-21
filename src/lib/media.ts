@@ -18,6 +18,7 @@ import {
 } from "@aws-sdk/client-s3";
 
 import { getCurrentUser } from "./auth";
+import { recordActivityEvent } from "./activity";
 import { query } from "./db";
 import { getOAuthAccessToken } from "./oauth-tokens";
 import { getFilePotSettings, isFilePotConfigured } from "./settings";
@@ -331,6 +332,19 @@ export async function downloadVideoMedia(
       );
     }
     await recordReadyMedia(videoId, objectKey, contentType, information.size);
+    try {
+      const titleRows = await query<{ title: string }>(
+        "SELECT title FROM videos WHERE id = $1 LIMIT 1",
+        [videoId],
+      );
+      await recordActivityEvent(query, {
+        type: "video_downloaded",
+        resourceId: videoId,
+        message: `Downloaded ${titleRows[0]?.title || videoId}`,
+      });
+    } catch (activityError) {
+      console.error("Unable to record download activity", activityError);
+    }
     return {
       videoId,
       status: "ready",
@@ -342,6 +356,15 @@ export async function downloadVideoMedia(
   } catch (error) {
     const message = await describeS3Error(error);
     await recordMediaStatus(videoId, "failed", message);
+    try {
+      await recordActivityEvent(query, {
+        type: "download_failed",
+        resourceId: videoId,
+        message,
+      });
+    } catch (activityError) {
+      console.error("Unable to record download failure activity", activityError);
+    }
     return {
       videoId,
       status: "failed",

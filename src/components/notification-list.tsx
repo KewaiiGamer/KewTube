@@ -1,28 +1,9 @@
 import Link from "next/link";
 import { useId } from "react";
 
+import { Avatar } from "./avatar";
+import { dateKey, dateLabel, timeFormatter } from "./date-grouping";
 import type { NotificationItem } from "@/lib/types";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
-});
-
-function dateKey(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "unknown" : date.toISOString().slice(0, 10);
-}
-
-function dateLabel(key: string): string {
-  if (key === "unknown") return "Unknown date";
-  return dateFormatter.format(new Date(`${key}T00:00:00Z`));
-}
 
 export function NotificationList({ items, onSelect }: {
   items: NotificationItem[];
@@ -46,6 +27,18 @@ export function NotificationList({ items, onSelect }: {
             {groupItems.map((item) => (
               <li className="notification-item" key={item.id}>
                 <div className="notification-item__body">
+                  {item.channel ? (
+                    <Link className="notification-item__channel" href={item.channel.href ?? `/channel/${encodeURIComponent(item.channel.id)}`} onClick={onSelect}>
+                      <Avatar src={item.channel.avatarUrl} name={item.channel.name} size={20} />
+                      <span>{item.channel.name}</span>
+                    </Link>
+                  ) : null}
+                  {item.video ? (
+                    <Link className="notification-item__video" href={item.video.href ?? `/watch/${encodeURIComponent(item.video.id)}`} onClick={onSelect}>
+                      <img src={item.video.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.video.id)}/hqdefault.jpg`} alt="" />
+                      <span>{item.video.title}</span>
+                    </Link>
+                  ) : null}
                   {item.href ? (
                     <Link href={item.href} onClick={onSelect}>{item.message}</Link>
                   ) : <span>{item.message}</span>}

@@ -32,6 +32,8 @@ services:
       YOUTUBE_OAUTH_ACCESS_TOKEN: ${YOUTUBE_OAUTH_ACCESS_TOKEN:-}
       YOUTUBE_COOKIES_FILE: ${YOUTUBE_COOKIES_FILE:-}
       APP_URL: ${APP_URL:-http://localhost:3000}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-KewaiiGamer/KewTube}
       # Empty means automatic: Secure cookies when APP_URL uses https.
       COOKIE_SECURE: ${COOKIE_SECURE:-}
       # No default administrator: nothing is seeded until both are set in .env.

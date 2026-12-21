@@ -65,7 +65,7 @@ practices" that these sources do not ask for.
   access.
 - **Secrets stay on the server, except one-time API-key display.** `YOUTUBE_API_KEY`,
   `YOUTUBE_OAUTH_ACCESS_TOKEN`, OAuth client secrets, FilePot keys, database credentials, password
-  hashes, and session tokens never appear in a client component, an API response, or a log line. An
+  hashes, session tokens, and `GITHUB_TOKEN` never appear in a client component, an API response, or a log line. An
   API key's raw token is returned once at creation and displayed to its owner; only its hash is
   persisted. Status endpoints report only whether a secret is set (`hasSecretKey`, `hasClientSecret`).
 - **No hard-coded identities or secrets.** Configuration comes from environment variables or from
@@ -103,8 +103,8 @@ practices" that these sources do not ask for.
   shown once; only SHA-256 hashes are stored. API keys authenticate as the owning user and inherit
   their role. Key management requires a session cookie; bearer keys cannot manage other keys.
 - Notifications: Signed-in members see a navbar history combining backup jobs and stored events at
-  `/changelog`. Comments missing from a complete YouTube sync are marked deleted and shown with a
-  ghost icon.
+  `/patch-notes`, plus an `/activity` log with day/month metric graphs. Comments missing from a
+  complete YouTube sync are marked deleted and shown with a ghost icon.
 - GitHub token: stored at `/home/t3/.config/kewtube/github_token` with owner-only permissions, or
   provided through an environment variable. Never print, log, or commit it.
 

@@ -7,7 +7,8 @@ import { useCallback, useState, type ComponentType, type ReactNode, type SVGProp
 import { ImportDialog } from "./import-dialog";
 import { NotificationBell } from "./notification-bell";
 import {
-  ChangelogIcon,
+  ActivityIcon,
+  PatchNotesIcon,
   CompassIcon,
   DownloadIcon,
   HomeIcon,
@@ -22,10 +23,11 @@ import {
 
 import type { User } from "@/lib/types";
 
-const navItems: { href: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+const navItems: { href: string; label: string; title?: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/library", label: "Library", icon: LibraryIcon },
   { href: "/downloads", label: "Downloads", icon: DownloadIcon },
+  { href: "/activity", label: "Activity log", title: "Activity log", icon: ActivityIcon },
   { href: "/search", label: "Search", icon: CompassIcon },
   { href: "/api-keys", label: "API keys", icon: KeyIcon },
 ];
@@ -68,8 +70,8 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
             <span>KewTube</span>
           </Link>
           {user ? (
-            <Link className="button button--secondary masthead__changelog" href="/changelog">
-              <ChangelogIcon /><span>Changelog</span>
+            <Link className="button button--secondary masthead__patch-notes" href="/patch-notes">
+              <PatchNotesIcon /><span>Patch notes</span>
             </Link>
           ) : null}
         </div>
@@ -99,7 +101,8 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
                 key={item.href}
                 href={item.href}
                 className={`guide__link${active ? " guide__link--active" : ""}`}
-                title={item.label}
+                title={item.title ?? item.label}
+                aria-label={item.title ?? item.label}
                 aria-current={active ? "page" : undefined}
               >
                 <span className="guide__icon"><Icon /></span>
@@ -126,7 +129,7 @@ export function AppShell({ children, user }: { children: ReactNode; user?: User 
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.href} href={item.href} className={isActive(item.href) ? "mobile-nav__link mobile-nav__link--active" : "mobile-nav__link"}>
+            <Link key={item.href} href={item.href} title={item.title ?? item.label} aria-label={item.title ?? item.label} className={isActive(item.href) ? "mobile-nav__link mobile-nav__link--active" : "mobile-nav__link"}>
               <Icon /><span>{item.label}</span>
             </Link>
           );

@@ -11,6 +11,7 @@ import { query } from "../src/lib/db";
 import {
   listBackupJobs,
   markDeletedComments,
+  upsertChannelRecord,
   upsertCommentRecords,
   upsertVideoRecord,
 } from "../src/lib/backups";
@@ -37,7 +38,7 @@ function comment(overrides: Record<string, unknown> = {}) {
 describe("backup notification events", () => {
   it("creates the channel placeholder before recording a description event", async () => {
     tx.mockImplementation((sql: string) => {
-      if (sql.includes("SELECT description, backed_up_at FROM videos")) {
+      if (sql.includes("FROM videos WHERE id")) {
         return Promise.resolve([{ description: "Old", backed_up_at: new Date() }]);
       }
       return Promise.resolve([]);
@@ -66,6 +67,52 @@ describe("backup notification events", () => {
     expect(count).toBe(2);
     const statements = tx.mock.calls.map((call) => call[0] as string);
     expect(statements.some((sql) => sql.includes("INSERT INTO notifications"))).toBe(false);
+  });
+
+  it("does not record like or subscriber activity on first import", async () => {
+    tx.mockResolvedValue([]);
+    await upsertVideoRecord({ id: "video1", channelId: "UC123", likeCount: 100 } as any);
+    await upsertChannelRecord({ id: "UC123", title: "Channel", subscriberCount: 100, socialLinks: [] } as any);
+
+    const activityCalls = tx.mock.calls.filter(([sql]) => (sql as string).includes("INSERT INTO activity_events"));
+    expect(activityCalls).toHaveLength(0);
+  });
+
+  it("records deltas only for known previous counts", async () => {
+    tx.mockImplementation((sql: string) => {
+      if (sql.includes("FROM videos WHERE id")) {
+        return Promise.resolve([{ description: null, backed_up_at: new Date(), like_count: "100" }]);
+      }
+      if (sql.includes("FROM channels WHERE id")) {
+        return Promise.resolve([{ description: null, backed_up_at: new Date(), subscriber_count: "50" }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    await upsertVideoRecord({ id: "video1", channelId: "UC123", likeCount: 105 } as any);
+    await upsertChannelRecord({ id: "UC123", title: "Channel", subscriberCount: 55, socialLinks: [] } as any);
+
+    const activityCalls = tx.mock.calls.filter(([sql]) => (sql as string).includes("INSERT INTO activity_events"));
+    expect(activityCalls.map((call) => call[1][0])).toEqual(["like_changed", "subscriber_changed"]);
+    expect(activityCalls.map((call) => call[1][3])).toEqual([5, 5]);
+  });
+
+  it("does not record activity for hidden counts", async () => {
+    tx.mockImplementation((sql: string) => {
+      if (sql.includes("FROM videos WHERE id")) {
+        return Promise.resolve([{ description: null, backed_up_at: new Date(), like_count: null }]);
+      }
+      if (sql.includes("FROM channels WHERE id")) {
+        return Promise.resolve([{ description: null, backed_up_at: new Date(), subscriber_count: null }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    await upsertVideoRecord({ id: "video1", channelId: "UC123", likeCount: 100 } as any);
+    await upsertChannelRecord({ id: "UC123", title: "Channel", subscriberCount: 100, socialLinks: [] } as any);
+
+    const activityCalls = tx.mock.calls.filter(([sql]) => (sql as string).includes("INSERT INTO activity_events"));
+    expect(activityCalls).toHaveLength(0);
   });
 
   it("limits backup job queries", async () => {

@@ -48,6 +48,8 @@ KewTube also requires a valid member login for downloads and synchronization API
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | Optional owner OAuth access token for owner-only YouTube fields such as dislike counts. Public API-key responses keep hidden dislikes as `null`. |
 | `YOUTUBE_COOKIES_FILE` | Optional path to a Netscape cookies file used when YouTube requires a bot check. Mount the file into the app container at the same path. |
 | `APP_URL` | Public application URL. Login and OAuth callback redirects follow it, and an `https:` URL makes session cookies `Secure`. |
+| `GITHUB_TOKEN` | Optional GitHub API token used by Patch notes to read project history without anonymous rate limits. |
+| `GITHUB_REPOSITORY` | Optional `owner/repository` override for Patch notes; defaults to `KewaiiGamer/KewTube`. |
 | `COOKIE_SECURE` | Optional `true` or `false` override for the `Secure` cookie flag. Empty means automatic. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator credentials. Empty by default; nothing is seeded until both are set. The password needs at least 8 characters. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional Google OAuth2 configuration. Leave the redirect URI empty to follow `APP_URL`. |
@@ -132,7 +134,8 @@ To rebuild after application changes, run `docker compose up --build -d` again. 
 - The `/downloads` page provides **Retry download** for failed, unconfigured, and queued items. `POST /api/videos/<id>/media` retries only the media operation and preserves metadata and comments.
 - Saved channel cards include downloaded, saved, and not-saved counters with pagination, and saved video cards show new-comment notifications.
 - Channel video cards show media status and a **Request syncing** action. The downloads page supports **Retry all** without resetting scroll position.
-- The navbar includes a notification bell and a top-left **Changelog** link to `/changelog`, with history grouped by date. Comments deleted on YouTube are labeled with a ghost icon.
+- The navbar includes a notification bell and a top-left **Patch notes** link to `/patch-notes`, with merged pull request titles and bodies, non-PR commit notes, older changelog entries, and screenshots for relevant features. Comments deleted on YouTube are labeled with a ghost icon.
+- The left navigation includes **Activity** (accessible title “Activity log”) at `/activity` with recent activity entries and day/month graphs for new likes, comments, and subscribers.
 - Large media files should not be committed to Git. Ensure the FilePot bucket has sufficient capacity and appropriate access credentials.
 
 ## Verification

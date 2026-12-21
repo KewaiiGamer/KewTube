@@ -40,6 +40,7 @@ let workspace: string;
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  vi.mocked(query).mockImplementation(async () => []);
   workspace = await mkdtemp(join(tmpdir(), "kewtube-media-test-"));
 });
 
@@ -76,6 +77,9 @@ describe("media download directory", () => {
 
     expect(result).toMatchObject({ status: "ready", objectKey: "videos/abc123/abc123.mp4", sizeBytes: 11 });
     expect(keys).toEqual(["videos/abc123/abc123.mp4"]);
+    expect(vi.mocked(query).mock.calls.some(([sql, params]) =>
+      sql.includes("INSERT INTO activity_events") && (params as unknown[])[0] === "video_downloaded",
+    )).toBe(true);
     expect(dirname(downloadDirectory)).toBe(root);
     expect(basename(downloadDirectory)).toMatch(/^kewtube-media-/);
     expect(existsSync(downloadDirectory)).toBe(false);
@@ -96,5 +100,28 @@ describe("media download directory", () => {
       .filter(([sql]) => sql.includes("media_status"))
       .map(([, params]) => (params as unknown[])[1]);
     expect(statuses.at(-1)).toBe("failed");
+    expect(vi.mocked(query).mock.calls.some(([sql, params]) =>
+      sql.includes("INSERT INTO activity_events") && (params as unknown[])[0] === "download_failed",
+    )).toBe(true);
+  });
+
+  it("keeps a ready result when the activity insert fails", async () => {
+    vi.mocked(query).mockImplementation((sql) => {
+      if (sql.includes("INSERT INTO activity_events")) return Promise.reject(new Error("activity unavailable"));
+      return Promise.resolve([]);
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await downloadVideoMedia("abc123", {
+      settings,
+      s3Client: fakeS3Client().client,
+      downloader: async (videoId, directory) => {
+        const file = join(directory, `${videoId}.mp4`);
+        await writeFile(file, "video bytes");
+        return file;
+      },
+    });
+
+    expect(result.status).toBe("ready");
+    expect(errorSpy).toHaveBeenCalledWith("Unable to record download activity", expect.any(Error));
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -67,7 +68,12 @@ export function NotificationBell() {
           </div>
           {error ? <p className="notification-panel__error" role="status">{error}</p> : null}
           {!error && items.length === 0 ? <p className="notification-panel__empty">No notifications yet.</p> : null}
-          {!error && items.length > 0 ? <NotificationList items={items} onSelect={() => setOpen(false)} /> : null}
+          {!error && items.length > 0 ? (
+            <>
+              <NotificationList items={items} onSelect={() => setOpen(false)} />
+              <Link className="notification-panel__all" href="/changelog" onClick={() => setOpen(false)}>View full history</Link>
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>
